@@ -452,10 +452,10 @@
   <label for="npBar">Código de barras de fábrica</label>
   <div class="fila"><input id="npBar" placeholder="Opcional · varios: 123 / 456"><button class="btn cam" onclick="abrirEscaner('npBar')">📷</button></div>
   <div class="fila">
-    <div><label for="npCosto">Costo unitario sin IGV (S/)</label><input id="npCosto" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="costoDesde('sin')"></div>
-    <div><label for="npCostoIgv">Con IGV (S/)</label><input id="npCostoIgv" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="costoDesde('con')"></div>
+    <div><label for="npCosto">Costo unitario sin IGV (S/)</label><input id="npCosto" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="costoDesde('sin')"></div>
+    <div><label for="npCostoIgv">Con IGV (S/)</label><input id="npCostoIgv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="costoDesde('con')"></div>
   </div>
-  <div class="ayuda">Valor de compra por cada unidad en que se cuenta. Escribe uno de los dos y el otro se calcula solo (IGV 18 %).</div>
+  <div class="ayuda" id="npCostoAyuda">Valor de compra por cada unidad en que se cuenta. Escribe solo uno de los dos (con punto o coma decimal) y el otro se calcula solo.</div>
   <label for="npNotas">Notas</label><input id="npNotas" placeholder="Opcional">
   <div id="npActivoBox" class="oculto"><label><input id="npActivo" type="checkbox" style="width:auto;margin-right:8px">Producto activo</label></div>
   <button id="npGuardar" class="btn pri big" onclick="guardarProducto()">Crear producto</button>
@@ -1026,11 +1026,31 @@ function abrirEditarProducto(c){
   $('npBar').value = p.bar; $('npNotas').value = p.notas || ''; $('npActivo').checked = p.act !== false; vis('npActivoBox', true); ponerCosto(p.cp);
   abrirModal('mProd');
 }
-function ponerCosto(cp){ $('npCosto').value = cp ? Math.round(cp * 100) / 100 : ''; $('npCostoIgv').value = cp ? conIgv(cp).toFixed(2) : ''; }
+/* v2.8.1: el costo se escribe como texto (acepta 31,90 o 31.90) y se guarda el valor exacto sin IGV */
+function numCosto(t){
+  t = String(t || '').trim().replace(/\s/g, '').replace(/^S\/\.?/i, '');
+  if (!t) return null;
+  if (t.indexOf(',') >= 0 && t.indexOf('.') >= 0) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else t = t.replace(',', '.');
+  const n = Number(t); return isFinite(n) && n >= 0 ? n : NaN;
+}
+const f2 = n => (Math.round(n * 100) / 100).toFixed(2);
+function ponerCosto(cp){ S.costoExacto = cp || null; S.costoTocado = false; $('npCosto').value = cp ? f2(cp) : ''; $('npCostoIgv').value = cp ? f2(conIgv(cp)) : ''; ayudaCosto(); }
 function costoDesde(lado){
+  S.costoTocado = true;
   const sin = $('npCosto'), con = $('npCostoIgv');
-  if (lado === 'sin') con.value = sin.value === '' ? '' : conIgv(+sin.value).toFixed(2);
-  else sin.value = con.value === '' ? '' : (Math.round(+con.value / (1 + tasaIgv()) * 10000) / 10000);
+  const n = numCosto(lado === 'sin' ? sin.value : con.value);
+  if (n == null){ S.costoExacto = null; (lado === 'sin' ? con : sin).value = ''; }
+  else if (isNaN(n)){ S.costoExacto = NaN; }
+  else if (lado === 'sin'){ S.costoExacto = n; con.value = f2(n * (1 + tasaIgv())); }
+  else { S.costoExacto = Math.round(n / (1 + tasaIgv()) * 10000) / 10000; sin.value = f2(S.costoExacto); }
+  ayudaCosto();
+}
+function ayudaCosto(){
+  const a = $('npCostoAyuda'), c = S.costoExacto;
+  a.classList.remove('error');
+  if (c != null && isNaN(c)){ a.textContent = '⚠️ Escribe solo números, por ejemplo 31,90'; a.classList.add('error'); return; }
+  a.innerHTML = c ? `Se guardará <b>${money(c)}</b> sin IGV · <b>${money(conIgv(c))}</b> con IGV por cada unidad en que se cuenta.` : 'Valor de compra por cada unidad en que se cuenta. Escribe solo uno de los dos (con punto o coma decimal) y el otro se calcula solo.';
 }
 function actualizarLblFac(){ $('npFacLbl').textContent = `¿Cuántas ${$('npUnidad').value} trae cada ${$('npPres').value}?`; }
 async function guardarProducto(){
@@ -1038,7 +1058,13 @@ async function guardarProducto(){
   const d = {descripcion: $('npDesc').value, familia: $('npFam').value, clase: $('npClase').value, marca: $('npMarca').value,
     unidad: $('npUnidad').value, presentacion: $('npPres').value, factor: $('npFac').value, ubicHabitual: $('npUbic').value,
     minimo: $('npMin').value, kardex: $('npKdx').value, codBarras: $('npBar').value, notas: $('npNotas').value, activo: $('npActivo').checked};
-  if ($('npCosto').value !== '') d.costo = $('npCosto').value;
+  if (S.costoTocado){
+    const c = S.costoExacto;
+    if (c != null && isNaN(c)){ toast('⚠️ Revisa el costo: escribe solo números, por ejemplo 31,90', true); S.ocupado = false; return; }
+    const ant = S.editando && S.porCodigo[S.editando.toUpperCase()] ? +S.porCodigo[S.editando.toUpperCase()].cp || 0 : 0;
+    if (c && (c > 20000 || (ant > 0 && c > ant * 20)) && !window.confirm(`¿Seguro? El costo quedaría en ${money(c)} sin IGV (${money(conIgv(c))} con IGV) por cada unidad.`)){ S.ocupado = false; return; }
+    d.costo = c == null ? 0 : c;
+  }
   try {
     if (S.editando && esProvisional(S.editando)) throw new Error('Este producto aún no se sube a la hoja. Podrás editarlo cuando tenga su código definitivo.');
     const p = S.editando ? await api('editarProducto', S.editando, d) : await api('crearProducto', d);
