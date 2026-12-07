@@ -141,6 +141,26 @@
   .badge.AVERIADA,.badge.VENCIDO{background:rgba(255,107,139,.18);color:var(--bad)}
   .badge.BAJA,.badge.INACTIVO{background:rgba(255,255,255,.08);color:var(--dim)}
   .card.alerta-roja{border-color:var(--bad)}.card.alerta-ambar{border-color:var(--warn)}
+  .famchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-top:8px}
+  .famchip{border:1px solid var(--line2);background:var(--bg2);border-radius:10px;padding:6px 7px;text-align:left;color:#fff;cursor:pointer;min-width:0}
+  .famchip b{display:block;font-size:13px;letter-spacing:.5px}.famchip span{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .famchip.on{background:var(--acc);border-color:var(--acc2)}.famchip.on span{color:#e6dcff}
+  .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+  .catcard{background:var(--card2);border:1px solid var(--line2);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;min-width:0}
+  .catcard .im{height:96px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:30px}
+  .catcard .im img{width:100%;height:100%;object-fit:cover;background:#fff}
+  .catcard .tx{padding:8px 9px 9px;display:flex;flex-direction:column;gap:3px;flex:1}
+  .catcard .ds{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .catcard .cd{font-size:11px;color:var(--muted)}
+  .catcard .qq{display:flex;gap:5px;margin-top:auto;padding-top:4px}
+  .catcard .qq div{flex:1;background:var(--bg2);border-radius:8px;padding:4px 5px;text-align:center}
+  .catcard .qq b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.catcard .qq small{font-size:10.5px;color:var(--muted)}
+  .catcard .qq .d0 b{color:var(--dim)}.catcard .vv{font-size:11px;color:var(--muted)}
+  .catcard.sin{opacity:.6}
+  .resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0}
+  .resumen div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .resumen b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.resumen small{font-size:11px;color:var(--muted)}
+  .kpi .s{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #print{display:none}
   @media print{
     @page{margin:12mm}
@@ -206,7 +226,7 @@
     <div class="kpis">
       <div class="kpi"><div class="v" id="kProd">–</div><div class="l">Productos</div></div>
       <div class="kpi"><div class="v" id="kHoy">–</div><div class="l">Movimientos hoy</div></div>
-      <div class="kpi"><div class="v" id="kValor">–</div><div class="l">Valor en stock</div></div>
+      <div class="kpi"><div class="v" id="kValor">–</div><div class="l">Valor en stock (sin IGV)</div><div class="s" id="kValorIgv"></div></div>
     </div>
     <div id="iniMant"></div>
     <div id="iniRecordatorios"></div>
@@ -310,6 +330,11 @@
         <button class="btn sm" onclick="verEstado('VENTA')">🏷️ Para venta</button>
         <button class="btn sm" onclick="verHistorial()">🕘 Historial</button>
       </div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0">🗂️ Ver por categoría</h3>
+      <div class="ayuda" style="margin-top:2px">Elige una familia para ver sus productos con foto, cantidad disponible, total y valor.</div>
+      <div id="famChips" class="famchips"></div>
     </div>
     <div id="qResultado"></div>
   </section>
@@ -426,6 +451,11 @@
   <select id="npKdx"><option value="NO">No</option><option value="DIARIO">Diario (alta rotación)</option><option value="SEMANAL">Semanal</option></select>
   <label for="npBar">Código de barras de fábrica</label>
   <div class="fila"><input id="npBar" placeholder="Opcional · varios: 123 / 456"><button class="btn cam" onclick="abrirEscaner('npBar')">📷</button></div>
+  <div class="fila">
+    <div><label for="npCosto">Costo unitario sin IGV (S/)</label><input id="npCosto" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="costoDesde('sin')"></div>
+    <div><label for="npCostoIgv">Con IGV (S/)</label><input id="npCostoIgv" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="costoDesde('con')"></div>
+  </div>
+  <div class="ayuda">Valor de compra por cada unidad en que se cuenta. Escribe uno de los dos y el otro se calcula solo (IGV 18 %).</div>
   <label for="npNotas">Notas</label><input id="npNotas" placeholder="Opcional">
   <div id="npActivoBox" class="oculto"><label><input id="npActivo" type="checkbox" style="width:auto;margin-right:8px">Producto activo</label></div>
   <button id="npGuardar" class="btn pri big" onclick="guardarProducto()">Crear producto</button>
@@ -591,6 +621,9 @@ const ACENTOS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromC
 const norm = s => String(s || '').normalize('NFD').replace(ACENTOS, '').toLowerCase();
 const fmtN = n => (Math.round((+n || 0) * 1000) / 1000).toLocaleString('es-PE');
 const money = n => (S.cfg.moneda || 'S/') + ' ' + (+n || 0).toLocaleString('es-PE', {minimumFractionDigits:2, maximumFractionDigits:2});
+const tasaIgv = () => (S.cfg && S.cfg.igv > 0 && S.cfg.igv < 1) ? S.cfg.igv : 0.18;
+const conIgv = n => Math.round((+n || 0) * (1 + tasaIgv()) * 100) / 100;
+const corto = n => (S.cfg.moneda || 'S/') + ' ' + (n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n || 0));
 const hoyISO = (d) => { d = d || new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 function guardarLocal(k, v){ try{ localStorage.setItem('inv2_' + k, v); }catch(e){} }
 function leerLocal(k){ try{ return localStorage.getItem('inv2_' + k) || ''; }catch(e){ return ''; } }
@@ -693,6 +726,7 @@ function cargarDatos(r){
   const u = leerLocal('ubic'); if (u && S.ubicaciones.some(x => x.c === u)) $('ubic').value = u;
   pintarTipos(); setTipo(leerLocal('tipo') || 'ENTRADA');
   rangoK('mes'); rangoC();
+  pintarFamChips();
   cargarInicio();
 }
 function pintarProyectosSelect(){
@@ -725,7 +759,7 @@ async function cargarInicio(){
   try {
     const r = await api('resumenInicio');
     $('kProd').textContent = r.productos; $('kHoy').textContent = r.movHoy;
-    $('kValor').textContent = (S.cfg.moneda || 'S/') + ' ' + (r.valor >= 1000 ? (r.valor / 1000).toFixed(1) + 'k' : Math.round(r.valor));
+    $('kValor').textContent = corto(r.valor); $('kValorIgv').textContent = r.valor ? 'con IGV ' + corto(conIgv(r.valor)) : '';
     $('iniRecordatorios').innerHTML = (r.vencidos.length ? `<div class="card" style="border-color:var(--warn)"><h3>⏰ Recordatorios (${r.vencidos.length})</h3>${r.vencidos.map(htmlPendiente).join('')}</div>` : '') +
       (r.abiertos ? `<button class="btn sm" style="margin:-4px 0 12px" onclick="ir('vConsultar');verPendientes()">🤝 ${r.abiertos} en uso / prestados · ver todos</button>` : '');
     $('iniKardex').innerHTML = r.kardexHoy.length ? `<div class="card"><h3>📋 Toca contar (${r.kardexHoy.length})</h3>${r.kardexHoy.slice(0, 8).map(k =>
@@ -977,7 +1011,7 @@ function abrirNuevoProducto(codigo, desc){
   $('npDesc').value = desc || ''; $('npFam').value = ''; $('npClase').value = ''; $('npMarca').value = '';
   $('npUnidad').value = 'UND'; $('npPres').value = ''; $('npFac').value = ''; vis('npFacBox', false);
   $('npUbic').value = $('ubic').value || ''; $('npMin').value = ''; $('npKdx').value = 'NO';
-  $('npBar').value = codigo || ''; $('npNotas').value = ''; vis('npActivoBox', false);
+  $('npBar').value = codigo || ''; $('npNotas').value = ''; vis('npActivoBox', false); ponerCosto(0);
   abrirModal('mProd'); setTimeout(() => $('npDesc').focus(), 60);
 }
 function abrirEditarProducto(c){
@@ -989,8 +1023,14 @@ function abrirEditarProducto(c){
   $('npClase').value = p.cla; $('npMarca').value = p.mar; $('npUnidad').value = p.u; $('npPres').value = p.pres;
   $('npFac').value = p.fac || ''; vis('npFacBox', !!p.pres); actualizarLblFac();
   $('npUbic').value = p.ubh; $('npMin').value = p.min || ''; $('npKdx').value = p.kdx || 'NO';
-  $('npBar').value = p.bar; $('npNotas').value = p.notas || ''; $('npActivo').checked = p.act !== false; vis('npActivoBox', true);
+  $('npBar').value = p.bar; $('npNotas').value = p.notas || ''; $('npActivo').checked = p.act !== false; vis('npActivoBox', true); ponerCosto(p.cp);
   abrirModal('mProd');
+}
+function ponerCosto(cp){ $('npCosto').value = cp ? Math.round(cp * 100) / 100 : ''; $('npCostoIgv').value = cp ? conIgv(cp).toFixed(2) : ''; }
+function costoDesde(lado){
+  const sin = $('npCosto'), con = $('npCostoIgv');
+  if (lado === 'sin') con.value = sin.value === '' ? '' : conIgv(+sin.value).toFixed(2);
+  else sin.value = con.value === '' ? '' : (Math.round(+con.value / (1 + tasaIgv()) * 10000) / 10000);
 }
 function actualizarLblFac(){ $('npFacLbl').textContent = `¿Cuántas ${$('npUnidad').value} trae cada ${$('npPres').value}?`; }
 async function guardarProducto(){
@@ -998,12 +1038,14 @@ async function guardarProducto(){
   const d = {descripcion: $('npDesc').value, familia: $('npFam').value, clase: $('npClase').value, marca: $('npMarca').value,
     unidad: $('npUnidad').value, presentacion: $('npPres').value, factor: $('npFac').value, ubicHabitual: $('npUbic').value,
     minimo: $('npMin').value, kardex: $('npKdx').value, codBarras: $('npBar').value, notas: $('npNotas').value, activo: $('npActivo').checked};
+  if ($('npCosto').value !== '') d.costo = $('npCosto').value;
   try {
     if (S.editando && esProvisional(S.editando)) throw new Error('Este producto aún no se sube a la hoja. Podrás editarlo cuando tenga su código definitivo.');
     const p = S.editando ? await api('editarProducto', S.editando, d) : await api('crearProducto', d);
     const i = S.productos.findIndex(x => x.c === p.c);
     if (i >= 0) S.productos[i] = p; else S.productos.push(p);
     indexar(); cerrarModal('mProd');
+    if (d.costo != null && !p.tmp && Math.abs((+p.cp || 0) - (+d.costo || 0)) > 0.005){ toast('⚠️ Se guardó todo menos el costo: falta pegar el código v2.8 en Apps Script (ver LEEME).', true); if (S.editando && $('vConsultar').classList.contains('on')) consultar(p.c); return; }
     toast(p.tmp ? '📴 Creado sin conexión con código provisional <b>' + esc(p.c) + '</b>. Al subir recibe su código definitivo.' : (S.editando ? '✅ Guardado: ' : '✅ Creado: ') + esc(p.c));
     if (S.editando){ if ($('vConsultar').classList.contains('on')) consultar(p.c); }
     else { ir('vRegistrar'); elegirProducto(p); }
@@ -1147,7 +1189,8 @@ async function consultar(txt){
     }
     const p = r.producto; S.qCod = p.c;
     const foto = fotoDe(p.c);
-    out.innerHTML = `<div class="card">${foto ? `<img class="ffoto" src="${foto}" alt="" onclick="verFoto('${esc(p.c)}')">` : ''}${htmlGaleria(p.c)}<div class="meta">${esc(p.c)} · ${esc(p.fam)}${p.cla ? ' · ' + esc(p.cla) : ''}${p.mar ? ' · ' + esc(p.mar) : ''}${p.act === false ? ' · <b>INACTIVO</b>' : ''}</div>
+    const vc = S.cat && S.desdeCat === p.c;
+    out.innerHTML = (vc ? `<button class="btn sm" style="margin-bottom:10px" onclick="volverCategoria()">← Volver a ${esc(S.cat === '*' ? 'todas las categorías' : S.cat)}</button>` : '') + `<div class="card">${foto ? `<img class="ffoto" src="${foto}" alt="" onclick="verFoto('${esc(p.c)}')">` : ''}${htmlGaleria(p.c)}<div class="meta">${esc(p.c)} · ${esc(p.fam)}${p.cla ? ' · ' + esc(p.cla) : ''}${p.mar ? ' · ' + esc(p.mar) : ''}${p.act === false ? ' · <b>INACTIVO</b>' : ''}</div>
       <h3 style="font-size:18px;margin:2px 0 8px">${esc(p.d)}</h3>
       <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin:0 0 8px">
         <div class="kpi"><div class="v">${fmtN(r.tot.DISPONIBLE)}</div><div class="l">Disponible</div></div>
@@ -1158,7 +1201,8 @@ async function consultar(txt){
       ${r.bajo ? `<div class="aviso error">Stock bajo: hay ${fmtN(r.tot.DISPONIBLE)} disponibles y el mínimo es ${fmtN(p.min)}.</div>` : ''}
       <table style="margin-top:8px"><tr><th>Ubicación</th><th class="n">Cant.</th></tr>
       ${r.stock.map(s => `<tr><td>${esc(s.u)}${s.e !== 'DISPONIBLE' ? ' <span class="badge ' + esc(s.e) + '">' + esc(EST[s.e]) + '</span>' : ''}<br><small class="meta">${esc(s.a)}</small></td><td class="n">${fmtN(s.q)}</td></tr>`).join('') || '<tr><td colspan="2" class="meta">Sin stock</td></tr>'}</table>
-      <div class="meta" style="margin-top:8px">📉 Consumo: <b style="color:#fff">${fmtN(r.consumoMes)}</b> ${esc(p.u)}/mes (90 días)${r.consumoMes > 0 ? ` · alcanza ~<b style="color:#fff">${fmtN(Math.floor(r.tot.DISPONIBLE / r.consumoMes * 10) / 10)}</b> meses` : ''}${p.cp ? ` · Valor: <b style="color:#fff">${money(r.valor)}</b> (${money(p.cp)} c/${esc(p.u)})` : ''}</div>
+      <div class="meta" style="margin-top:8px">📉 Consumo: <b style="color:#fff">${fmtN(r.consumoMes)}</b> ${esc(p.u)}/mes (90 días)${r.consumoMes > 0 ? ` · alcanza ~<b style="color:#fff">${fmtN(Math.floor(r.tot.DISPONIBLE / r.consumoMes * 10) / 10)}</b> meses` : ''}</div>
+      <div class="meta" style="margin-top:4px">💰 ${p.cp ? `Costo unitario: <b style="color:#fff">${money(p.cp)}</b> sin IGV · <b style="color:#fff">${money(conIgv(p.cp))}</b> con IGV · Valor en stock: <b style="color:#fff">${money(r.valor)}</b> sin IGV · <b style="color:#fff">${money(conIgv(r.valor))}</b> con IGV` : 'Sin costo registrado · ponlo en ✏️ Editar datos'}</div>
       ${htmlDet(p.c)}
       ${r.pendientes.length ? `<div style="margin-top:10px"><h3>🤝 En uso / prestado</h3>${r.pendientes.map(htmlPendiente).join('')}</div>` : ''}
       <div class="acciones"><button class="btn sm" data-c="${esc(p.c)}" onclick="abrirEditarProducto(this.dataset.c)">✏️ Editar datos</button>
@@ -1192,6 +1236,84 @@ async function verPendientes(){
     const l = await api('pendientes');
     out.innerHTML = `<div class="card"><h3>🤝 En uso / prestados (${l.length})</h3>${l.map(htmlPendiente).join('') || '<div class="ayuda">No hay nada fuera.</div>'}</div>`;
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
+}
+/* ===== v2.8 · Ver por categoría ===== */
+function prefijo(c){ return String(c || '').split('-')[0].toUpperCase(); }
+function cantidadesLocal(c){
+  const r = {disp: 0, rev: 0, venta: 0, uso: 0, porUb: {}};
+  Object.keys(OFF.ST).forEach(k => {
+    const z = k.split('||'); if (z[0] !== c) return; const q = OFF.ST[k]; if (Math.abs(q) < 1e-9) return;
+    if (z[2] === 'DISPONIBLE') r.disp += q; else if (z[2] === 'REVISION') r.rev += q; else r.venta += q;
+    r.porUb[z[1]] = r3((r.porUb[z[1]] || 0) + q);
+  });
+  pendientesLocal(c).forEach(x => { r.uso += x.falta; if (x.ub) r.porUb['uso:' + x.ub] = r3((r.porUb['uso:' + x.ub] || 0) + x.falta); });
+  OFF.cola.forEach(o => { if (o.est !== 'error' && o.c === c && o.m && o.m.tipo === 'PRESTAMO'){ r.uso += o.q; r.porUb['uso:' + o.m.ubicacion] = r3((r.porUb['uso:' + o.m.ubicacion] || 0) + o.q); } });
+  r.disp = r3(r.disp); r.uso = r3(r.uso); r.total = r3(r.disp + r.rev + r.venta + r.uso);
+  return r;
+}
+function pintarFamChips(){
+  const n = {};
+  S.productos.forEach(p => { if (p.act === false) return; const k = prefijo(p.c); n[k] = (n[k] || 0) + 1; });
+  const fams = S.familias.filter(f => n[f.p]).sort((a, b) => a.f.localeCompare(b.f));
+  $('famChips').innerHTML = `<button class="famchip${S.cat === '*' ? ' on' : ''}" onclick="verCategoria('*')"><b>TODAS <small style="font-weight:500;opacity:.75">${S.productos.filter(p => p.act !== false).length}</small></b><span>Todo el catálogo</span></button>` +
+    fams.map(f => `<button class="famchip${S.cat === f.p ? ' on' : ''}" data-p="${esc(f.p)}" title="${esc(f.f)}" onclick="verCategoria(this.dataset.p)"><b>${esc(f.p)} <small style="font-weight:500;opacity:.75">${n[f.p]}</small></b><span>${esc(f.f)}</span></button>`).join('');
+}
+function verCategoria(pref){
+  S.cat = pref; S.catF = S.catF || {ub: '', txt: '', stock: false, orden: 'desc'};
+  S.desdeCat = null; pintarFamChips(); pintarCategoria();
+  setTimeout(() => { const y = $('qResultado').getBoundingClientRect().top + window.scrollY - 64; window.scrollTo({top: y, behavior: 'smooth'}); }, 30);
+}
+function pintarCategoria(){
+  if (!S.cat) return;
+  const pref = S.cat, F = S.catF, out = $('qResultado');
+  const fam = pref === '*' ? {p: 'TODAS', f: 'Todas las familias'} : (S.familias.find(f => f.p === pref) || {p: pref, f: pref});
+  let lista = S.productos.filter(p => p.act !== false && (pref === '*' || prefijo(p.c) === pref)).map(p => Object.assign({p: p}, cantidadesLocal(p.c)));
+  if (F.ub) lista = lista.filter(x => (x.porUb[F.ub] || 0) > 0 || (x.porUb['uso:' + F.ub] || 0) > 0 || (!x.total && x.p.ubh === F.ub));
+  if (F.txt){ const t = norm(F.txt).split(/\s+/).filter(Boolean); lista = lista.filter(x => t.every(w => x.p._n.indexOf(w) >= 0)); }
+  if (F.stock) lista = lista.filter(x => x.total > 0);
+  const cmp = {desc: (a, b) => a.p.d.localeCompare(b.p.d), cod: (a, b) => a.p.c.localeCompare(b.p.c),
+               disp: (a, b) => b.disp - a.disp || a.p.d.localeCompare(b.p.d), valor: (a, b) => b.total * b.p.cp - a.total * a.p.cp || a.p.d.localeCompare(b.p.d)}[F.orden] || ((a, b) => 0);
+  lista.sort(cmp);
+  const suma = k => lista.reduce((s, x) => s + x[k], 0);
+  const valor = Math.round(lista.reduce((s, x) => s + x.total * (x.p.cp || 0), 0) * 100) / 100;
+  const sinCosto = lista.filter(x => !x.p.cp).length;
+  const ubs = ubicTodas();
+  S.catLista = lista;
+  out.innerHTML = `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">🗂️ ${esc(fam.f)} <span class="meta">(${esc(fam.p)})</span></h3><button class="btn sm" onclick="exportarCategoria()">📤 Exportar</button></div>
+    <div class="resumen">
+      <div><b>${lista.length}</b><small>productos · ${lista.filter(x => x.total > 0).length} con stock</small></div>
+      <div><b>${fmtN(suma('disp'))}</b><small>unidades disponibles</small></div>
+      <div><b>${fmtN(suma('total'))}</b><small>unidades en total</small></div>
+      <div><b>${fmtN(suma('uso'))}</b><small>en uso / prestadas</small></div>
+      <div><b>${money(valor)}</b><small>valor sin IGV</small></div>
+      <div><b>${money(conIgv(valor))}</b><small>valor con IGV</small></div>
+    </div>
+    ${sinCosto ? `<div class="ayuda">${sinCosto} producto(s) sin costo registrado: no suman al valor.</div>` : ''}
+    <div class="fila" style="margin-top:8px">
+      <select onchange="S.catF.ub=this.value;pintarCategoria()"><option value="">Todos los almacenes</option>${ubs.map(u => `<option value="${esc(u.c)}"${F.ub === u.c ? ' selected' : ''}>${esc(u.c)} · ${esc(u.d)}</option>`).join('')}</select>
+      <select onchange="S.catF.orden=this.value;pintarCategoria()">${[['desc', 'A → Z'], ['cod', 'Por código'], ['disp', 'Más disponibles'], ['valor', 'Mayor valor']].map(o => `<option value="${o[0]}"${F.orden === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
+    </div>
+    <div class="fila" style="margin-top:8px;align-items:center">
+      <input id="catTxt" placeholder="Filtrar dentro de la categoría" value="${esc(F.txt)}" oninput="clearTimeout(S.tCat);S.tCat=setTimeout(()=>{S.catF.txt=this.value;pintarCategoria();const i=$('catTxt');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">
+      <label style="flex:0 0 auto;margin:0;white-space:nowrap"><input type="checkbox" style="width:auto;margin-right:6px"${F.stock ? ' checked' : ''} onchange="S.catF.stock=this.checked;pintarCategoria()">Solo con stock</label>
+    </div>
+    ${lista.length ? `<div class="catgrid">${lista.map((x, i) => {
+      const f = fotoDe(x.p.c), v = x.total * (x.p.cp || 0);
+      return `<div class="catcard${x.total > 0 ? '' : ' sin'}" data-c="${esc(x.p.c)}" onclick="S.yCat=window.scrollY;S.desdeCat=this.dataset.c;$('qCodigo').value=this.dataset.c;consultar(this.dataset.c)">
+        <div class="im">${f ? `<img src="${f}" alt="" loading="lazy">` : '📦'}</div>
+        <div class="tx"><div class="cd">${esc(x.p.c)}${x.p.ubh ? ' · ' + esc(x.p.ubh) : ''}</div><div class="ds">${esc(x.p.d)}</div>
+          <div class="qq"><div class="${x.disp > 0 ? '' : 'd0'}"><b>${fmtN(x.disp)}</b><small>disponible</small></div><div><b>${fmtN(x.total)}</b><small>total ${esc(x.p.u)}</small></div></div>
+          ${x.uso || x.rev || x.venta ? `<div class="vv">${[x.uso && fmtN(x.uso) + ' en uso', x.rev && fmtN(x.rev) + ' en revisión', x.venta && fmtN(x.venta) + ' para venta'].filter(Boolean).join(' · ')}</div>` : ''}
+          <div class="vv">${x.p.cp ? `${money(v)} · c/IGV ${money(conIgv(v))}` : 'sin costo'}</div></div></div>`; }).join('')}</div>`
+      : '<div class="ayuda">No hay productos con estos filtros.</div>'}
+  </div>`;
+}
+function volverCategoria(){ S.desdeCat = null; pintarCategoria(); setTimeout(() => window.scrollTo(0, S.yCat || 0), 30); }
+function exportarCategoria(){
+  const l = S.catLista || [];
+  exportar('Categoría ' + (S.cat === '*' ? 'TODAS' : S.cat), ['Código', 'Producto', 'Unidad', 'Ubic. habitual', 'Disponible', 'En uso', 'Revisión', 'Para venta', 'Total', 'Costo unit. sin IGV', 'Costo unit. con IGV', 'Valor sin IGV', 'Valor con IGV'],
+    l.map(x => [x.p.c, x.p.d, x.p.u, x.p.ubh, x.disp, x.uso, x.rev, x.venta, x.total, x.p.cp || 0, conIgv(x.p.cp), Math.round(x.total * (x.p.cp || 0) * 100) / 100, conIgv(x.total * (x.p.cp || 0))]));
 }
 function htmlPendiente(x){
   return `<div class="item"><div class="top"><span>${esc(x.c)} · desde ${esc(x.f.slice(0, 10))} (${x.diasFuera} días)</span>${x.vencido ? '<span class="badge PRESTAMO">⏰ Recordar</span>' : (x.aviso ? `<span>aviso ${esc(x.prox)}</span>` : '<span>sin aviso</span>')}</div>

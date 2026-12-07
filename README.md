@@ -21,4 +21,9 @@ App del inventario de almacenes para instalar en el celular. Funciona **con o si
 | `sw.js` | Guarda la app en el celular para abrirla sin señal |
 | `manifest.webmanifest`, `icons/` | Nombre e ícono al instalarla |
 
-Requiere el **Código.gs v2.4** en Apps Script (agrega la función `doPost`, `snapshot` y `sincronizar`). La web actual sigue funcionando igual.
+Requiere el **Código.gs v2.8** en Apps Script. Con un Código.gs más antiguo la app funciona igual, pero el costo que escribas en ✏️ Editar datos no se guarda.
+
+## Novedades 2.8 (07/12/2026)
+- **Consultar → 🗂️ Ver por categoría:** elige TEC, MOB, HER… y ves cada producto con foto, **disponible** y **total** (disponible + en uso/prestado + revisión + para venta). Filtros por almacén, texto y "solo con stock", orden por nombre, código, disponibles o valor, y exportar a la hoja REPORTE.
+- **Valor con y sin IGV:** en la ficha del producto, en la categoría y en Inicio. El costo guardado es **sin IGV**; el con IGV se calcula (18 %, se cambia en CONFIG → `IGV`).
+- **Costo unitario editable** en ✏️ Editar datos: escribes el precio con o sin IGV y el otro se calcula solo.
