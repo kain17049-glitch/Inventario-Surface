@@ -175,6 +175,34 @@
     #print .firma{display:flex;gap:40px;margin-top:40px}#print .firma div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}
     #print .etiquetas{grid-template-columns:repeat(3,1fr);gap:4mm}.etq{page-break-inside:avoid}
   }
+  /* v2.9: usuarios de solo consulta: se ocultan Registrar y los botones que modifican datos */
+  body.solo-consulta [onclick^="abrirOrden("],
+  body.solo-consulta [onclick^="abrirNuevoProyecto("],
+  body.solo-consulta [onclick^="abrirNuevoProducto("],
+  body.solo-consulta [onclick^="silenciar("],
+  body.solo-consulta [onclick^="posponer("],
+  body.solo-consulta [onclick^="pedirAnular("],
+  body.solo-consulta [onclick^="nuevoPlan("],
+  body.solo-consulta [onclick^="irContar("],
+  body.solo-consulta [onclick^="estadoProyecto("],
+  body.solo-consulta [onclick^="editarPlanUI("],
+  body.solo-consulta [onclick^="editarMaquinaUI("],
+  body.solo-consulta [onclick^="devolverPendiente("],
+  body.solo-consulta [onclick^="confirmarAnular("],
+  body.solo-consulta [onclick^="aplicarMinimo("],
+  body.solo-consulta [onclick^="anularOT("],
+  body.solo-consulta [onclick^="abrirRepuesto("],
+  body.solo-consulta [onclick^="abrirMaquina("],
+  body.solo-consulta [onclick^="abrirEditarProducto("],
+  body.solo-consulta [onclick^="abrirCierre("],
+  body.solo-consulta [onclick^="pedirFoto("],
+  body.solo-consulta [onclick^="quitarFotoLocal("],
+  body.solo-consulta [onclick^="abrirDet("],
+  body.solo-consulta [onclick^="guardarDetUI("],
+  body.solo-consulta [onclick^="guardarNotasFotos("],
+  body.solo-consulta nav button[data-v="vRegistrar"]{display:none!important}
+  .chip-consulta{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(51,196,194,.15);color:var(--tq);margin-left:6px}
+  details>summary::-webkit-details-marker{display:none}
 </style>
 </head>
 <body>
@@ -228,10 +256,10 @@
       <div class="kpi"><div class="v" id="kHoy">–</div><div class="l">Movimientos hoy</div></div>
       <div class="kpi"><div class="v" id="kValor">–</div><div class="l">Valor en stock (sin IGV)</div><div class="s" id="kValorIgv"></div></div>
     </div>
-    <div id="iniMant"></div>
-    <div id="iniRecordatorios"></div>
-    <div id="iniKardex"></div>
     <div id="iniBajo"></div>
+    <div id="iniRecordatorios"></div>
+    <div id="iniMant"></div>
+    <div id="iniKardex"></div>
     <div id="iniEstados"></div>
     <div class="card"><h3>Últimos movimientos</h3><div id="iniUltimos"><div class="ayuda">Cargando…</div></div></div>
   </section>
@@ -333,7 +361,7 @@
         <button class="btn sm" onclick="verHistorial()">🕘 Historial</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="qCat">
       <h3 style="margin:0">🗂️ Ver por categoría</h3>
       <div class="ayuda" style="margin-top:2px">Elige una familia para ver sus productos con foto, cantidad disponible, total y valor.</div>
       <div id="famChips" class="famchips"></div>
@@ -360,7 +388,7 @@
     <div id="mDetalle"></div>
     <div id="mAlertas"></div>
     <div id="mAbiertas"></div>
-    <div class="card"><h3>Equipos de producción</h3><div id="mValor"></div><div id="mLista"><div class="ayuda">Cargando…</div></div>
+    <div class="card"><h3>Equipos por zona</h3><div id="mValor"></div><div id="mLista"><div class="ayuda">Cargando…</div></div>
       <div class="acciones"><button class="btn sm" onclick="abrirOrden('PREVENTIVO')">🛠️ Iniciar mantenimiento</button>
         <button class="btn sm" onclick="imprimirPrograma()">🖨️ Imprimir programa</button></div></div>
   </section>
@@ -595,7 +623,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.6.0"></script>
+<script src="offline.js?v=2.9"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -708,10 +736,11 @@ async function recargarDatos(){
 function cargarDatos(r){
   S.u = r.usuario; S.productos = r.productos.concat(productosEnCola().filter(p => !r.productos.some(x => x.c === p.c))); S.ubicaciones = r.ubicaciones; S.familias = r.familias;
   S.proyectos = r.proyectos; S.areas = r.areas; S.unidades = r.unidades; S.cfg = r.cfg;
+  aplicarRol(r);
   indexar();
   $('arranque').style.display = 'none';
   $('vLogin').classList.add('oculto'); $('vApp').classList.remove('oculto');
-  $('chipUsuario').textContent = '👤 ' + S.u;
+  $('chipUsuario').innerHTML = '👤 ' + esc(S.u) + (S.soloConsulta ? '<span class="chip-consulta">Solo consulta</span>' : '');
   $('saludo').textContent = 'Hola, ' + S.u;
   const ubOpts = opciones(S.ubicaciones, u => u.c, u => `${u.c} · ${u.d}`);
   $('ubic').innerHTML = '<option value="">— Elegir —</option>' + ubOpts;
@@ -746,8 +775,15 @@ function indexar(){
 }
 
 /* ================= Navegación ================= */
+/* v2.9: rol del usuario (EDITOR o CONSULTA), viene del servidor en iniciar / snapshot */
+function aplicarRol(r){
+  S.soloConsulta = !!(r && r.soloConsulta);
+  document.body.classList.toggle('solo-consulta', S.soloConsulta);
+  if (S.soloConsulta && $('vRegistrar') && $('vRegistrar').classList.contains('on')) ir('vInicio');
+}
 function ir(b){
   if (typeof b === 'string') b = document.querySelector(`nav button[data-v="${b}"]`);
+  if (S.soloConsulta && b && b.dataset.v === 'vRegistrar'){ toast('Tu usuario es solo de consulta.', true); return; }
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.vista').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
   if (b.dataset.v === 'vInicio') cargarInicio();
@@ -762,13 +798,11 @@ async function cargarInicio(){
     const r = await api('resumenInicio');
     $('kProd').textContent = r.productos; $('kHoy').textContent = r.movHoy;
     $('kValor').textContent = corto(r.valor); $('kValorIgv').textContent = r.valor ? 'con IGV ' + corto(conIgv(r.valor)) : '';
-    $('iniRecordatorios').innerHTML = (r.vencidos.length ? `<div class="card" style="border-color:var(--warn)"><h3>⏰ Recordatorios (${r.vencidos.length})</h3>${r.vencidos.map(htmlPendiente).join('')}</div>` : '') +
-      (r.abiertos ? `<button class="btn sm" style="margin:-4px 0 12px" onclick="ir('vConsultar');verPendientes()">🤝 ${r.abiertos} en uso / prestados · ver todos</button>` : '');
+    $('iniRecordatorios').innerHTML = htmlRecordatorios(r.vencidos, r.abiertos);
     $('iniKardex').innerHTML = r.kardexHoy.length ? `<div class="card"><h3>📋 Toca contar (${r.kardexHoy.length})</h3>${r.kardexHoy.slice(0, 8).map(k =>
       `<div class="item"><div class="top"><span>${esc(k.c)} · ${k.kdx === 'DIARIO' ? 'Diario' : 'Semanal'}</span><span>${k.ultimo ? 'Último: ' + esc(k.ultimo) : 'Nunca contado'}</span></div>
        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(k.d)}</b><button class="btn sm" data-c="${esc(k.c)}" onclick="irContar(this.dataset.c)">Contar</button></div></div>`).join('')}</div>` : '';
-    $('iniBajo').innerHTML = r.bajo.length ? `<div class="card"><h3>⚠️ Stock bajo (${r.bajo.length})</h3>${r.bajo.slice(0, 6).map(x =>
-      `<div class="item"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></span><span class="n" style="color:var(--bad);font-weight:600;white-space:nowrap">${fmtN(x.total)} / ${fmtN(x.min)} ${esc(x.u)}</span></div></div>`).join('')}</div>` : '';
+    $('iniBajo').innerHTML = htmlStockBajo(r.bajo);
     $('iniEstados').innerHTML = (r.estados.REVISION || r.estados.VENTA) ? `<div class="acciones" style="margin:-2px 0 12px">
       ${r.estados.REVISION ? `<button class="btn sm" onclick="ir('vConsultar');verEstado('REVISION')">🔧 ${r.estados.REVISION} en revisión técnica</button>` : ''}
       ${r.estados.VENTA ? `<button class="btn sm" onclick="ir('vConsultar');verEstado('VENTA')">🏷️ ${r.estados.VENTA} para venta</button>` : ''}</div>` : '';
@@ -781,6 +815,35 @@ async function cargarInicio(){
       <button class="btn sm" style="margin-top:8px" onclick="ir('vMaquinas')">Ver máquinas</button></div>` : '';
     $('iniUltimos').innerHTML = r.ultimos.length ? r.ultimos.map(m => htmlMov(m, false)).join('') : '<div class="ayuda">Aún no hay movimientos.</div>';
   } catch(e){ $('iniUltimos').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+}
+/* v2.9: Inicio compacto. Stock bajo y recordatorios arriba, resumidos y desplegables. */
+function htmlStockBajo(l){
+  if (!l.length) return '';
+  l = l.slice().sort((a, b) => (a.total / a.min) - (b.total / b.min) || a.d.localeCompare(b.d));
+  const fila = x => `<div class="item" style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px">
+      <span>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></span>
+      <span class="n" style="text-align:right;white-space:nowrap"><b style="color:var(--bad)">${fmtN(x.total)}</b> / ${fmtN(x.min)} ${esc(x.u)}<br><small class="meta">faltan ${fmtN(Math.max(0, x.min - x.total))}</small></span></div></div>`;
+  const sinStock = l.filter(x => x.total <= 0).length;
+  return `<details class="card" style="border-color:var(--bad)"><summary style="cursor:pointer;list-style:none">
+      <h3 style="margin:0;display:flex;justify-content:space-between;gap:8px"><span>⚠️ Stock bajo mínimo (${l.length})</span><small class="meta">${sinStock ? sinStock + ' sin stock · ' : ''}ver ▾</small></h3>
+      <div>${l.slice(0, 3).map(fila).join('')}</div></summary>
+    <div>${l.slice(3).map(fila).join('')}</div>
+    <button class="btn sm" style="margin-top:8px" onclick="ir('vConsultar');verStockBajo()">Abrir lista completa</button></details>`;
+}
+function htmlRecordatorios(venc, abiertos){
+  let html = '';
+  if (venc.length){
+    const grupos = {};
+    venc.forEach(x => { const k = x.resp || x.pry || 'Sin responsable'; (grupos[k] = grupos[k] || []).push(x); });
+    const orden = Object.keys(grupos).map(k => ({k, l: grupos[k].sort((a, b) => b.diasFuera - a.diasFuera)}))
+      .sort((a, b) => b.l[0].diasFuera - a.l[0].diasFuera);
+    html = `<details class="card" style="border-color:var(--warn)"><summary style="cursor:pointer;list-style:none">
+      <h3 style="margin:0;display:flex;justify-content:space-between;gap:8px"><span>⏰ Recordatorios (${venc.length})</span><small class="meta">ver ▾</small></h3>
+      <div class="meta" style="margin-top:6px">${orden.map(g => `<b style="color:#fff">${esc(g.k)}</b>: ${g.l.length} · hace ${g.l[0].diasFuera} d`).join(' &nbsp;·&nbsp; ')}</div></summary>
+      ${orden.map(g => `<h3 style="margin:12px 0 0">${esc(g.k)} (${g.l.length})</h3>${g.l.map(htmlPendiente).join('')}`).join('')}</details>`;
+  }
+  if (abiertos) html += `<button class="btn sm" style="margin:-4px 0 12px" onclick="ir('vConsultar');verPendientes()">🤝 ${abiertos} en uso / prestados · ver todos</button>`;
+  return html;
 }
 function irContar(c){
   ir('vRegistrar'); setTipo('CONTEO');
@@ -953,7 +1016,7 @@ async function guardarDetUI(){
 }
 /** Equipos y muebles con stock que no se mueven hace N días: para ofrecerlos o darlos de baja */
 async function verSinMovimiento(dias, solo){
-  const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
+  ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const l = await api('sinMovimiento', dias, solo);
     const bt = (d, sl, t) => `<button class="btn sm ${d === dias && sl === solo ? 'pri' : ''}" onclick="verSinMovimiento(${d}, ${sl})">${t}</button>`;
@@ -1230,10 +1293,10 @@ async function consultar(txt){
     if (lista.length > 1){ pintarSugerencias($('qSug'), lista, p => { $('qCodigo').value = p.c; consultar(p.c); }); return; }
     if (lista.length === 1) txt = lista[0].c;
   }
-  const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
+  ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const r = await api('buscar', txt);
-    if (r.tipo === 'nuevo'){ out.innerHTML = `<div class="card aviso">El código <b>${esc(r.codigo)}</b> no está registrado.<div class="acciones"><button class="btn sm pri" data-c="${esc(r.codigo)}" onclick="abrirNuevoProducto(this.dataset.c)">＋ Crear producto</button></div></div>`; return; }
+    if (r.tipo === 'nuevo'){ ordenConsulta(true); out.innerHTML = `<div class="card aviso">El código <b>${esc(r.codigo)}</b> no está registrado.<div class="acciones"><button class="btn sm pri" data-c="${esc(r.codigo)}" onclick="abrirNuevoProducto(this.dataset.c)">＋ Crear producto</button></div></div>`; return; }
     if (r.tipo === 'ubicacion'){
       out.innerHTML = `<div class="card"><h3>📍 ${esc(r.ubicacion.c)}</h3><div class="meta">${esc(r.ubicacion.a)} · ${esc(r.ubicacion.d)}</div>
         ${r.items.length ? `<table style="margin-top:8px"><tr><th>Producto</th><th class="n">Cant.</th></tr>${r.items.map(i =>
@@ -1267,7 +1330,7 @@ async function consultar(txt){
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
 async function verStockBajo(){
-  const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
+  ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const l = await api('stockBajo');
     out.innerHTML = `<div class="card"><h3>⚠️ Stock bajo (${l.length})</h3>${l.length ? `<table><tr><th>Producto</th><th class="n">Hay / mín.</th></tr>${l.map(x =>
@@ -1276,7 +1339,7 @@ async function verStockBajo(){
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
 async function verEstado(e){
-  const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
+  ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const l = await api('porEstado', e);
     out.innerHTML = `<div class="card"><h3>${e === 'REVISION' ? '🔧' : '🏷️'} ${esc(EST[e])} (${l.length})</h3>${l.length ? `<table><tr><th>Producto</th><th>Dónde</th><th class="n">Cant.</th></tr>${l.map(x =>
@@ -1285,7 +1348,7 @@ async function verEstado(e){
   } catch(err){ out.innerHTML = `<div class="card aviso error">${esc(err.message)}</div>`; }
 }
 async function verPendientes(){
-  const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
+  ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const l = await api('pendientes');
     out.innerHTML = `<div class="card"><h3>🤝 En uso / prestados (${l.length})</h3>${l.map(htmlPendiente).join('') || '<div class="ayuda">No hay nada fuera.</div>'}</div>`;
@@ -1305,6 +1368,12 @@ function cantidadesLocal(c){
   r.disp = r3(r.disp); r.uso = r3(r.uso); r.total = r3(r.disp + r.rev + r.venta + r.uso);
   return r;
 }
+/* v2.9: con un producto (o lista) encontrado, el resultado va arriba y las categorías abajo.
+   Sin búsqueda, o si no se encuentra nada, las categorías vuelven arriba. */
+function ordenConsulta(catArriba){
+  const c = $('qCat'), r = $('qResultado'); if (!c || !r) return;
+  if (catArriba) r.parentNode.insertBefore(c, r); else r.parentNode.insertBefore(r, c);
+}
 function pintarFamChips(){
   const n = {};
   S.productos.forEach(p => { if (p.act === false) return; const k = prefijo(p.c); n[k] = (n[k] || 0) + 1; });
@@ -1319,7 +1388,7 @@ function verCategoria(pref){
 }
 function pintarCategoria(){
   if (!S.cat) return;
-  const pref = S.cat, F = S.catF, out = $('qResultado');
+  ordenConsulta(true); const pref = S.cat, F = S.catF, out = $('qResultado');
   const fam = pref === '*' ? {p: 'TODAS', f: 'Todas las familias'} : (S.familias.find(f => f.p === pref) || {p: pref, f: pref});
   let lista = S.productos.filter(p => p.act !== false && (pref === '*' || prefijo(p.c) === pref)).map(p => Object.assign({p: p}, cantidadesLocal(p.c)));
   if (F.ub) lista = lista.filter(x => (x.porUb[F.ub] || 0) > 0 || (x.porUb['uso:' + F.ub] || 0) > 0 || (!x.total && x.p.ubh === F.ub));
@@ -1392,7 +1461,7 @@ async function silenciar(id){ try { await api('recordatorio', id, 'silenciar'); 
 function refrescarPendientes(){ if ($('vInicio').classList.contains('on')) cargarInicio(); else verPendientes(); }
 
 async function verHistorial(filtro){
-  const out = $('qResultado');
+  ordenConsulta(false); const out = $('qResultado');
   out.innerHTML = `<div class="card"><h3>🕘 Historial</h3><div class="fila"><input id="hFiltro" placeholder="Código, producto, persona, proyecto, tipo…" value="${esc(filtro || '')}"><button class="btn pri" style="flex:0 0 auto" onclick="verHistorial($('hFiltro').value)">Buscar</button></div>
     <div class="ayuda">Últimos 80. Para corregir un error se <b>anula</b> (queda registrado) y se vuelve a registrar.</div><div id="hLista" style="margin-top:8px"><div class="ayuda">Cargando…</div></div></div>`;
   $('hFiltro').addEventListener('keydown', e => { if (e.key === 'Enter') verHistorial($('hFiltro').value); });
@@ -1544,19 +1613,42 @@ async function cargarMaquinas(){
     const al = r.alertas;
     $('mAlertas').innerHTML = al.planes.length ? `<div class="card ${al.planes.some(p => p.st === 'VENCIDO') ? 'alerta-roja' : 'alerta-ambar'}"><h3>⏰ Mantenimientos por hacer (${al.planes.length})</h3>${al.planes.map(htmlAlertaPlan).join('')}</div>` : '';
     $('mAbiertas').innerHTML = r.abiertas.length ? `<div class="card"><h3>🔧 Órdenes en curso (${r.abiertas.length})</h3>${r.abiertas.map(htmlOrdenAbierta).join('')}</div>` : '';
-    const activas = r.maquinas.filter(m => m.est !== 'BAJA'), baja = r.maquinas.filter(m => m.est === 'BAJA');
     const vv = r.valor;
     $('mValor').innerHTML = vv && vv.conDato ? `<div class="kpis" style="margin:0 0 10px;grid-template-columns:repeat(2,1fr)">
       <div class="kpi"><div class="v">${usd(vv.compra)}</div><div class="l">Valor de compra</div></div>
       <div class="kpi"><div class="v">${usd(vv.actual)}</div><div class="l">Valor actual (depreciado)</div></div></div>
       ${vv.conDato < vv.total ? `<div class="meta">Con valor: ${vv.conDato} de ${vv.total} máquinas</div>` : ''}` : '';
-    $('mLista').innerHTML = r.maquinas.length ? activas.concat(baja).map(m => `<div class="item" style="cursor:pointer" data-c="${esc(m.c)}" onclick="verMaquina(this.dataset.c)">
-      <div class="top"><span>${esc(m.c)}${m.tipo ? ' · ' + esc(m.tipo) : ''}</span><span class="badge ${m.est}">${esc(EST_MAQ[m.est])}</span></div>
-      <div><b>${esc(m.n)}</b>${detDe(m.c).resp ? ` <span class="meta">· 👤 ${esc(detDe(m.c).resp)}</span>` : ''}</div>
-      ${m.cu ? `<div class="meta">💲 ${usd(m.cu)} compra · ${usd(m.va)} actual</div>` : ''}
-      <div class="meta">${m.prox ? `Próximo: ${esc(m.prox.tarea)} · ${esc(m.prox.prox)} (${esc(txtDias(m.prox.dias))})` : (m.est === 'BAJA' ? 'Sin planes' : 'Sin plan preventivo · tócala para agregar uno')}</div></div>`).join('')
-      : '<div class="ayuda">Aún no hay máquinas. Pulsa “＋ Nueva máquina”.</div>';
+    pintarMaquinas();
   } catch(e){ $('mLista').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+}
+/* v2.9: máquinas por zona. Primero se elige la zona y luego se ven sus máquinas. */
+function zonaNombre(z){
+  if (!z) return 'Vehículos / sin zona';
+  const u = S.ubicaciones.find(x => x.c === z);
+  return u ? `${u.c} · ${u.d.replace(/^Exterior · /, '')}` : z;
+}
+function elegirZona(z){ S.maqZona = z; guardarLocal('maqZona', z); pintarMaquinas(); }
+function pintarMaquinas(){
+  const r = S.mant; if (!r) return;
+  if (!r.maquinas.length){ $('mLista').innerHTML = '<div class="ayuda">Aún no hay máquinas. Pulsa “＋ Nueva máquina”.</div>'; return; }
+  const zonas = {};
+  r.maquinas.forEach(m => { const z = m.ub || ''; const g = zonas[z] || (zonas[z] = {tot: 0, op: 0}); if (m.est !== 'BAJA'){ g.tot++; if (m.est === 'OPERATIVA') g.op++; } });
+  const claves = Object.keys(zonas).sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
+  if (S.maqZona == null) S.maqZona = leerLocal('maqZona') || '*';
+  if (S.maqZona !== '*' && !(S.maqZona in zonas)) S.maqZona = '*';
+  const totOp = r.maquinas.filter(m => m.est === 'OPERATIVA').length, tot = r.maquinas.filter(m => m.est !== 'BAJA').length;
+  const chip = (z, txt, g) => `<button class="chip ${S.maqZona === z ? 'on' : ''}" data-z="${esc(z)}" onclick="elegirZona(this.dataset.z)">${esc(txt)} <b>${g.op}/${g.tot}</b></button>`;
+  const lista = r.maquinas.filter(m => S.maqZona === '*' || (m.ub || '') === S.maqZona);
+  const activas = lista.filter(m => m.est !== 'BAJA').sort((a, b) => (a.est !== 'OPERATIVA') - (b.est !== 'OPERATIVA') || a.n.localeCompare(b.n));
+  const baja = lista.filter(m => m.est === 'BAJA');
+  $('mLista').innerHTML = `<div class="ayuda" style="margin-top:0">Elige una zona. El número indica operativas / total.</div>
+    <div class="chips" style="margin-bottom:8px">${chip('*', 'Todas', {op: totOp, tot: tot})}${claves.map(z => chip(z, zonaNombre(z), zonas[z])).join('')}</div>
+    ${S.maqZona !== '*' ? `<h3 style="margin-top:10px">📍 ${esc(zonaNombre(S.maqZona))}</h3>` : ''}` +
+    (activas.concat(baja).map(m => `<div class="item" style="cursor:pointer" data-c="${esc(m.c)}" onclick="verMaquina(this.dataset.c)">
+      <div class="top"><span>${esc(m.c)}${m.tipo ? ' · ' + esc(m.tipo) : ''}${S.maqZona === '*' ? ' · 📍 ' + esc(m.ub || 'sin zona') : ''}</span><span class="badge ${m.est}">${esc(EST_MAQ[m.est])}</span></div>
+      <div><b>${esc(m.n)}</b></div>
+      <div class="meta">${m.prox ? `Próximo: ${esc(m.prox.tarea)} · ${esc(m.prox.prox)} (${esc(txtDias(m.prox.dias))})` : (m.est === 'BAJA' ? 'Sin planes' : 'Sin plan preventivo · tócala para agregar uno')}</div></div>`).join('')
+     || '<div class="ayuda">No hay máquinas en esta zona.</div>');
 }
 async function verMaquina(c){
   const box = $('mDetalle'); box.innerHTML = '<div class="card ayuda">Cargando…</div>'; window.scrollTo(0, 0);
@@ -1865,6 +1957,7 @@ $('codigo').addEventListener('input', () => {
 $('qCodigo').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); consultar($('qCodigo').value); } });
 $('qCodigo').addEventListener('input', () => {
   const v = $('qCodigo').value.trim();
+  if (!v) ordenConsulta(true);
   if (v.length >= 2 && !/^\d+$/.test(v)) pintarSugerencias($('qSug'), buscarLocal(v), p => { $('qCodigo').value = p.c; consultar(p.c); }); else $('qSug').classList.add('oculto');
 });
 $('kCodigo').addEventListener('input', () => {

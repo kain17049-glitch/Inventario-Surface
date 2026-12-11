@@ -5,7 +5,7 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.8.1';
+const APP_VER = '2.9';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
                   'listaKardex', 'resumenInicio', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
@@ -304,6 +304,7 @@ function aplicarSnap(sn){
   const enCola = productosEnCola().filter(p => !sn.productos.some(x => x.c === p.c));
   S.productos = sn.productos.concat(enCola); S.proyectos = sn.proyectos; S.ubicaciones = sn.ubicaciones; S.familias = sn.familias;
   S.areas = sn.areas; S.unidades = sn.unidades; S.cfg = sn.cfg;
+  if (typeof aplicarRol === 'function') aplicarRol(sn);
   indexar();
   try { pintarProyectosSelect(); } catch(e){}
   bajarFotos(sn);
@@ -348,7 +349,12 @@ async function rutaApi(fn, args){
     throw e;
   }
 }
+/* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
+const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',
+  'crearMaquina', 'editarMaquina', 'crearPlan', 'editarPlan', 'abrirOrden', 'cerrarOrden', 'anularOrden', 'guardarFoto', 'guardarDetalle'];
+const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
+  if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0) throw new Error(MSG_CONSULTA);
   try { return await rutaApi(fn, args); }
   catch(e){
     if (/SESION:/.test(e.message)){ toast(esc(e.message.replace(/^.*SESION:\s*/, '')), true); salir(); }
@@ -523,6 +529,7 @@ async function comprimirFoto(file){
 let _fotoPara = '', _fotoCb = null;
 /** fuente: 'camara' abre la cámara directo; 'galeria' abre las fotos guardadas. cb(file) opcional */
 function pedirFoto(c, fuente, cb){
+  if (S.soloConsulta){ toast(MSG_CONSULTA, true); return; }
   if (!c) return;
   if (!fuente){ abrirFotos(c); return; }
   _fotoPara = c; _fotoCb = cb || null;
@@ -542,6 +549,7 @@ function pedirFoto(c, fuente, cb){
 }
 /** Quita una foto (extra o principal) */
 function quitarFotoLocal(c){
+  if (S.soloConsulta){ toast(MSG_CONSULTA, true); return; }
   delete OFF.FOTOS[c]; idbDel(c);
   OFF.cola = OFF.cola.filter(o => !(o.k === 'FOTO' && o.c === c && o.est !== 'enviando'));
   OFF.cola.push({opid: nuevoOpid(), ms: Date.now(), u: S.u, k: 'FOTO', c: c, data: '', m: {tipo: 'FOTO', ubicacion: ''}, un: '', q: 0, efs: [], est: 'pendiente', error: ''});
@@ -575,6 +583,7 @@ function guardarDetalleLocal(c, d){
   return {c: c, det: OFF.DET[c]};
 }
 async function guardarFotoLocal(c, file){
+  if (S.soloConsulta) throw new Error(MSG_CONSULTA);
   try {
     toast('📷 Procesando foto…');
     const url = await comprimirFoto(file);
