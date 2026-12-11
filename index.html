@@ -286,9 +286,11 @@
       <div id="equiv" class="ayuda"></div>
 
       <div id="bPrecio">
-        <label for="precio">Precio (opcional)</label>
-        <div class="fila"><input id="precio" type="number" inputmode="decimal" step="any" placeholder="0.00">
-          <select id="precioPor" style="flex:0 0 42%"></select></div>
+        <label for="precio">Precio de compra (opcional)</label>
+        <div class="fila"><input id="precio" type="text" inputmode="decimal" autocomplete="off" placeholder="Vacío = mantiene el costo" oninput="ayudaPrecio()">
+          <select id="precioPor" style="flex:0 0 42%" onchange="ayudaPrecio()"></select></div>
+        <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input id="precioIgv" type="checkbox" checked onchange="ayudaPrecio()"> El precio incluye IGV (boleta / factura / Sodimac)</label>
+        <div id="precioAyuda" class="ayuda"></div>
       </div>
       <div id="bProyecto">
         <label id="lblPry" for="pry">Proyecto</label>
@@ -869,6 +871,7 @@ function elegirProducto(p){
   $('pPres').textContent = p.pres ? `${p.pres} x ${fmtN(p.fac)}` : '';
   $('pUnd').textContent = p.u;
   $('precioPor').innerHTML = `<option value="u">por ${esc(p.u)}</option>` + (p.pres ? `<option value="p">por ${esc(p.pres)}</option>` : '');
+  $('precio').value = ''; ayudaPrecio();
   setPres(false);
   /* Ubicación sugerida antes de consultar */
   if (p.ubh && esUbicacion(p.ubh)) $('ubic').value = p.ubh;
@@ -1079,6 +1082,29 @@ async function guardarProducto(){
   finally { S.ocupado = false; }
 }
 
+/* v2.8.2: precio de ENTRADA como texto (acepta coma), con o sin IGV; muestra el costo actual */
+function ayudaPrecio(){
+  const el = $('precioAyuda'), p = S.prod; if (!el) return;
+  if (!p){ el.textContent = ''; return; }
+  const cp = +p.cp || 0, n = numCosto($('precio').value);
+  const act = cp ? `Costo actual: <b>${money(cp)}</b> sin IGV · ${money(conIgv(cp))} con IGV por ${esc(p.u)}.` : 'Este producto aún no tiene costo.';
+  if (n == null){ el.innerHTML = act + ' Déjalo vacío si no tienes un precio nuevo: el costo no cambia.'; return; }
+  if (isNaN(n)){ el.innerHTML = '⚠️ Escribe solo números, por ejemplo 31,90'; return; }
+  const porPres = $('precioPor').value === 'p' && p.fac > 0;
+  let sin = $('precioIgv').checked ? n / (1 + tasaIgv()) : n; if (porPres) sin = sin / p.fac;
+  el.innerHTML = act + ` Con este precio: <b>${money(sin)}</b> sin IGV por ${esc(p.u)} (se promedia con el stock que ya hay).`;
+}
+function precioParaEnviar(){
+  const p = S.prod, n = numCosto($('precio').value);
+  if (n == null) return '';
+  if (isNaN(n)) throw new Error('Revisa el precio: escribe solo números, por ejemplo 31,90');
+  let sin = $('precioIgv').checked ? n / (1 + tasaIgv()) : n;
+  const porPres = $('precioPor').value === 'p' && p.fac > 0;
+  const unit = porPres ? sin / p.fac : sin, ant = +p.cp || 0;
+  if ((unit > 20000 || (ant > 0 && unit > ant * 20)) && !window.confirm(`¿Seguro? El precio quedaría en ${money(unit)} sin IGV por ${p.u}.`)) throw new Error('Precio no confirmado.');
+  return String(Math.round(sin * 10000) / 10000);
+}
+
 /* ----- Guardar movimiento ----- */
 async function guardar(){
   if (S.ocupado) return;
@@ -1087,9 +1113,11 @@ async function guardar(){
   let cant = parseFloat(String($('cant').value).replace(',', '.'));
   if (isNaN(cant)){ toast('Escribe la cantidad.', true); return; }
   if (T.signo) cant = Math.abs(cant) * S.signo;
+  let precioTx = '';
+  if (T.precio){ try { precioTx = precioParaEnviar(); } catch (e){ toast('⚠️ ' + e.message, true); return; } }
   const datos = {tipo: S.tipo, codigo: S.prod.c, ubicacion: $('ubic').value, destino: T.dest ? $('dest').value : '',
     estadoOrigen: T.estO ? $('estO').value : 'DISPONIBLE', estadoDestino: T.estD ? $('estD').value : 'DISPONIBLE',
-    cantidad: cant, enPresentacion: !!(T.pres && S.enPres), precio: T.precio ? $('precio').value : '',
+    cantidad: cant, enPresentacion: !!(T.pres && S.enPres), precio: precioTx,
     precioPorPresentacion: $('precioPor').value === 'p', proyecto: T.pry ? $('pry').value : '', area: T.area ? $('area').value : '',
     responsable: T.resp ? $('resp').value : '', recordarDias: T.rec ? $('recordar').value : 0,
     motivoBaja: T.motivo ? $('motivo').value : '', pendiente: T.pend ? $('pend').value : '', nota: $('nota').value,
