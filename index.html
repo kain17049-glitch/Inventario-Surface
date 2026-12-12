@@ -623,7 +623,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.10"></script>
+<script src="offline.js?v=2.14"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1271,6 +1271,7 @@ async function verProyecto(c){
       ${r.items.length ? `<div class="tabla-scroll"><table style="margin-top:10px"><tr><th>Material</th><th class="n">Salió</th><th class="n">Devuelto</th><th class="n">Usado</th><th class="n">Costo</th></tr>
         ${r.items.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}${x.uso ? ' · en uso ' + fmtN(x.uso) : ''}</small></td><td class="n">${fmtN(x.sal)}</td><td class="n">${fmtN(x.dev)}</td><td class="n">${fmtN(x.neto)} ${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}
         <tr><td colspan="4"><b>Total</b></td><td class="n">${money(r.total)}</td></tr></table></div>` : '<div class="ayuda">Todavía no se registró material para este proyecto.</div>'}
+      ${htmlHerrProyecto(r.herr)}
       <div class="acciones">
         <button class="btn sm" onclick="imprimirProyecto()">🖨️ Imprimir resumen</button>
         <button class="btn sm" onclick="hojaConsumo()">📝 Hoja de consumo en blanco</button>
@@ -1279,6 +1280,13 @@ async function verProyecto(c){
         <button class="btn sm" onclick="$('pDetalle').innerHTML=''">✕</button>
       </div></div>`;
   } catch(e){ box.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
+}
+/* v2.14: herramientas prestadas al proyecto (las devueltas no suman costo) */
+function htmlHerrProyecto(h){
+  if (!h || !h.length) return '';
+  return `<div style="margin-top:12px"><b>🧰 Herramientas prestadas</b> <small class="meta">· si volvieron no suman costo</small>
+    <div class="tabla-scroll"><table style="margin-top:6px"><tr><th>Herramienta</th><th class="n">Cant.</th><th>Salió</th><th>Volvió</th><th>Estado</th></tr>
+    ${h.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}${x.resp ? ' · ' + esc(x.resp) : ''}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td>${esc(x.f)}</td><td>${esc(x.fdev)}</td><td>${esc(x.est)}</td></tr>`).join('')}</table></div></div>`;
 }
 async function estadoProyecto(c, e){
   try { await api('cambiarEstadoProyecto', c, e); toast('Proyecto ' + (e === 'Cerrado' ? 'cerrado' : 'reabierto'));
@@ -1291,6 +1299,9 @@ function imprimirProyecto(){
     <table><tr><th>Código</th><th>Material</th><th>Unidad</th><th class="n">Salió</th><th class="n">Devuelto</th><th class="n">Usado</th><th class="n">En uso</th><th class="n">Costo</th></tr>
     ${r.items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td>${esc(x.u)}</td><td class="n">${fmtN(x.sal)}</td><td class="n">${fmtN(x.dev)}</td><td class="n">${fmtN(x.neto)}</td><td class="n">${x.uso ? fmtN(x.uso) : ''}</td><td class="n">${money(x.val)}</td></tr>`).join('')}
     <tr><td colspan="7"><b>Total</b></td><td class="n"><b>${money(r.total)}</b></td></tr></table>
+    ${(r.herr || []).length ? `<h2 style="font-size:14px;margin-top:14px">Herramientas prestadas (si volvieron no suman costo)</h2>
+    <table><tr><th>Código</th><th>Herramienta</th><th class="n">Cant.</th><th>Responsable</th><th>Salió</th><th>Volvió</th><th>Estado</th></tr>
+    ${r.herr.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td>${esc(x.resp)}</td><td>${esc(x.f)}</td><td>${esc(x.fdev)}</td><td>${esc(x.est)}</td></tr>`).join('')}</table>` : ''}
     <div class="firma"><div>Entregó (almacén)</div><div>Recibió / responsable</div></div>`);
 }
 function hojaConsumo(){
@@ -1302,7 +1313,9 @@ function hojaConsumo(){
 function exportarProyecto(){
   const r = S.pryActual, p = r.proyecto;
   exportar(`Consumo ${p.c} · ${p.n}`, ['Código', 'Material', 'Unidad', 'Salió', 'Devuelto', 'Usado', 'En uso', 'Costo'],
-    r.items.map(x => [x.c, x.d, x.u, x.sal, x.dev, x.neto, x.uso, x.val]));
+    r.items.map(x => [x.c, x.d, x.u, x.sal, x.dev, x.neto, x.uso, x.val])
+      .concat((r.herr || []).length ? [Array(8).fill(''), ['HERRAMIENTAS PRESTADAS', 'Herramienta', 'Unidad', 'Cant.', 'Salió', 'Volvió', 'Responsable', 'Estado']]
+        .concat(r.herr.map(x => [x.c, x.d, x.u, x.q, x.f, x.fdev, x.resp, x.est])) : []));
 }
 
 /* ================= Consultar ================= */
