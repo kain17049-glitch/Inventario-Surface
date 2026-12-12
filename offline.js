@@ -5,7 +5,7 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.9';
+const APP_VER = '2.10';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
                   'listaKardex', 'resumenInicio', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
@@ -91,13 +91,15 @@ function efectosLocal(m){
   }
   return [];
 }
+/* v2.10: productos equivalentes (EQUIVALE_A): un préstamo de uno se puede devolver con el otro */
+function raizEq(c){ const p = S.porCodigo && S.porCodigo[String(c || '').toUpperCase()]; return (p && p.eq) || c; }
 function pendientesLocal(c){
   const usados = {};
   const cerrados = {};
   OFF.cola.forEach(o => { if (o.est !== 'error' && o.m && o.m.tipo === 'DEVOLUCION' && o.m.pendiente){
     usados[o.m.pendiente] = r3((usados[o.m.pendiente] || 0) + o.q);
     if (o.m.restoConsumido) cerrados[o.m.pendiente] = true; } });
-  return ((OFF.snap && OFF.snap.pendientes) || []).filter(x => (!c || x.c === c) && !cerrados[x.id])
+  return ((OFF.snap && OFF.snap.pendientes) || []).filter(x => (!c || x.c === c || raizEq(x.c) === raizEq(c)) && !cerrados[x.id])
     .map(x => Object.assign({}, x, {falta: r3(x.falta - (usados[x.id] || 0))})).filter(x => x.falta > 1e-9);
 }
 function movDeCola(o){

@@ -623,7 +623,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.9"></script>
+<script src="offline.js?v=2.10"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1119,8 +1119,29 @@ function ayudaCosto(){
   a.innerHTML = c ? `Se guardará <b>${money(c)}</b> sin IGV · <b>${money(conIgv(c))}</b> con IGV por cada unidad en que se cuenta.` : 'Valor de compra por cada unidad en que se cuenta. Escribe solo uno de los dos (con punto o coma decimal) y el otro se calcula solo.';
 }
 function actualizarLblFac(){ $('npFacLbl').textContent = `¿Cuántas ${$('npUnidad').value} trae cada ${$('npPres').value}?`; }
+/* v2.10: aviso de producto repetido (misma medida y mismo tipo), aunque sea de otra marca */
+function medidasDe(t){
+  const m = String(t || '').replace(/,/g, '.').match(/(\d+(?:\.\d+)?)\)?\s*[×xX*]\s*(\d+(?:\.\d+)?)(?:\s*[×xX*]\s*(\d+(?:\.\d+)?))?/);
+  return m ? [m[1], m[2], m[3] || ''].map(x => x ? String(+x) : '').join('x') : '';
+}
+function similares(desc, clase, fam){
+  const k = medidasDe(desc); if (!k) return [];
+  const cl = norm(clase).trim();
+  return S.productos.filter(p => p.act !== false && medidasDe(p.d) === k &&
+    (cl && p.cla ? norm(p.cla).trim() === cl : String(p.c).split('-')[0] === String(fam || '').toUpperCase()));
+}
 async function guardarProducto(){
-  if (S.ocupado) return; S.ocupado = true;
+  if (S.ocupado) return;
+  if (!S.editando){
+    const sim = similares($('npDesc').value, $('npClase').value, $('npFam').value);
+    if (sim.length && !confirm('Ya existe con la misma medida:\n\n' + sim.slice(0, 4).map(p => p.c + ' · ' + p.d).join('\n') +
+        '\n\nAceptar = crear otro producto igual\nCancelar = usar ' + sim[0].c + ' (recomendado)')){
+      cerrarModal('mProd'); ir('vRegistrar'); elegirProducto(sim[0]);
+      toast('Usa ' + esc(sim[0].c) + ': ya existe con la misma medida. Si es otra marca, anótalo en la nota.');
+      return;
+    }
+  }
+  S.ocupado = true;
   const d = {descripcion: $('npDesc').value, familia: $('npFam').value, clase: $('npClase').value, marca: $('npMarca').value,
     unidad: $('npUnidad').value, presentacion: $('npPres').value, factor: $('npFac').value, ubicHabitual: $('npUbic').value,
     minimo: $('npMin').value, kardex: $('npKdx').value, codBarras: $('npBar').value, notas: $('npNotas').value, activo: $('npActivo').checked};
