@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.14';
+const APP_VER = '2.16';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
@@ -350,6 +350,17 @@ async function rutaApi(fn, args){
     if (e.red) throw new Error('Sin conexión: esta acción necesita internet. Los movimientos (entradas, salidas, traslados…) sí se guardan sin señal.');
     throw e;
   }
+}
+/* v2.16: pinta al instante lo último guardado en el celular y luego actualiza con lo del servidor */
+async function apiRapida(fn, args, pintar){
+  const k = 'c_' + fn + '|' + JSON.stringify(args).slice(0, 200);
+  const c = lsGet(k); let pintado = false;
+  if (c && c.d != null){ try { pintar(c.d, true); pintado = true; } catch(e){} }
+  try {
+    const d = await api(fn, ...args);
+    if (!pintado || JSON.stringify(d) !== JSON.stringify(c.d)) pintar(d, false);
+    return d;
+  } catch(e){ if (pintado) return c.d; throw e; }
 }
 /* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
 const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',

@@ -623,7 +623,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.14"></script>
+<script src="offline.js?v=2.16"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -794,8 +794,11 @@ function ir(b){
 
 /* ================= Inicio ================= */
 async function cargarInicio(){
-  try {
-    const r = await api('resumenInicio');
+  try { await apiRapida('resumenInicio', [], pintarInicio); }
+  catch(e){ $('iniUltimos').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+}
+function pintarInicio(r){
+  {
     $('kProd').textContent = r.productos; $('kHoy').textContent = r.movHoy;
     $('kValor').textContent = corto(r.valor); $('kValorIgv').textContent = r.valor ? 'con IGV ' + corto(conIgv(r.valor)) : '';
     $('iniRecordatorios').innerHTML = htmlRecordatorios(r.vencidos, r.abiertos);
@@ -814,7 +817,7 @@ async function cargarInicio(){
       ${mt.planes.slice(0, 6).map(htmlAlertaPlan).join('')}
       <button class="btn sm" style="margin-top:8px" onclick="ir('vMaquinas')">Ver máquinas</button></div>` : '';
     $('iniUltimos').innerHTML = r.ultimos.length ? r.ultimos.map(m => htmlMov(m, false)).join('') : '<div class="ayuda">Aún no hay movimientos.</div>';
-  } catch(e){ $('iniUltimos').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+  }
 }
 /* v2.9: Inicio compacto. Stock bajo y recordatorios arriba, resumidos y desplegables. */
 function htmlStockBajo(l){
@@ -1248,22 +1251,40 @@ async function guardarProyecto(){
   finally { S.ocupado = false; }
 }
 document.querySelectorAll('#pFiltro button').forEach(b => b.onclick = () => {
-  S.pryFiltro = b.dataset.f; document.querySelectorAll('#pFiltro button').forEach(x => x.classList.toggle('on', x === b)); cargarProyectos();
+  S.pryFiltro = b.dataset.f; document.querySelectorAll('#pFiltro button').forEach(x => x.classList.toggle('on', x === b));
+  if (S.pryLista) pintarListaProyectos(S.pryLista); else cargarProyectos();
 });
+/* v2.16: la lista y el detalle de todos los proyectos llegan juntos y se guardan en el celular:
+   la lista aparece al instante y al tocar un proyecto se abre sin esperar */
 async function cargarProyectos(){
   const box = $('pLista');
   try {
-    const l = (await api('listaProyectos')).filter(p => !S.pryFiltro || p.est === S.pryFiltro);
+    await apiRapida('resumenProyectos', [], d => { S.pryDet = d.det || {}; pintarListaProyectos(d.lista || []); });
+  } catch(e){
+    if (/no permitida/.test(e.message)){   // servidor aún sin 2.16
+      try { pintarListaProyectos(await api('listaProyectos')); } catch(e2){ box.innerHTML = `<div class="aviso error">${esc(e2.message)}</div>`; }
+    } else box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`;
+  }
+}
+function pintarListaProyectos(todos){
+  const box = $('pLista');
+  S.pryLista = todos;
+  {
+    const l = todos.filter(p => !S.pryFiltro || p.est === S.pryFiltro);
     box.innerHTML = l.length ? l.map(p => `<div class="item" style="cursor:pointer" data-c="${esc(p.c)}" onclick="verProyecto(this.dataset.c)">
       <div class="top"><span>${esc(p.c)} · ${esc(p.est)}</span><span>${esc(p.ini)}</span></div>
       <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(p.n)}</b><span style="white-space:nowrap">${money(p.costo)}</span></div>
       <div class="meta">${[p.cli, p.resp].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('') : '<div class="ayuda">No hay proyectos aquí.</div>';
-  } catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+  }
+  if (S.pryActual && S.pryDet && S.pryDet[S.pryActual.proyecto.c] && $('pDetalle').innerHTML) verProyecto(S.pryActual.proyecto.c, true);
 }
-async function verProyecto(c){
-  const box = $('pDetalle'); box.innerHTML = '<div class="card ayuda">Cargando…</div>'; window.scrollTo(0, 0);
+async function verProyecto(c, sinScroll){
+  const box = $('pDetalle');
+  const ya = S.pryDet && S.pryDet[c];
+  if (!ya){ box.innerHTML = '<div class="card ayuda">Cargando…</div>'; }
+  if (!sinScroll) window.scrollTo(0, 0);
   try {
-    const r = await api('resumenProyecto', c); S.pryActual = r;
+    const r = ya || await api('resumenProyecto', c); S.pryActual = r;
     const p = r.proyecto;
     box.innerHTML = `<div class="card" style="border-color:var(--acc2)">
       <div class="top meta">${esc(p.c)} · ${esc(p.est)}</div><h3 style="font-size:18px;margin:2px 0">${esc(p.n)}</h3>
