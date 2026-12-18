@@ -623,7 +623,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.16"></script>
+<script src="offline.js?v=2.17"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1293,6 +1293,7 @@ async function verProyecto(c, sinScroll){
         ${r.items.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}${x.uso ? ' · en uso ' + fmtN(x.uso) : ''}</small></td><td class="n">${fmtN(x.sal)}</td><td class="n">${fmtN(x.dev)}</td><td class="n">${fmtN(x.neto)} ${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}
         <tr><td colspan="4"><b>Total</b></td><td class="n">${money(r.total)}</td></tr></table></div>` : '<div class="ayuda">Todavía no se registró material para este proyecto.</div>'}
       ${htmlHerrProyecto(r.herr)}
+      ${htmlFinProyecto(r)}
       <div class="acciones">
         <button class="btn sm" onclick="imprimirProyecto()">🖨️ Imprimir resumen</button>
         <button class="btn sm" onclick="hojaConsumo()">📝 Hoja de consumo en blanco</button>
@@ -1301,6 +1302,56 @@ async function verProyecto(c, sinScroll){
         <button class="btn sm" onclick="$('pDetalle').innerHTML=''">✕</button>
       </div></div>`;
   } catch(e){ box.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
+}
+/* v2.17: resultado económico del proyecto (solo ADMIN): cobrado vs. almacén + compras directas + gastos */
+const CONCEPTOS_GASTO = ['Transporte', 'Anfitriona', 'Mano de obra', 'Otros'];
+function htmlFinProyecto(r){
+  const f = r.fin; if (!f) return '';
+  const fila = (t, v, b) => `<tr><td>${b ? '<b>' + t + '</b>' : t}</td><td class="n">${b ? '<b>' + money(v) + '</b>' : money(v)}</td></tr>`;
+  const item = (x, txt) => `<div class="item"><div class="top"><span>${esc(x.f)} · ${esc(x.id)}</span><span>${money(x.monto)}</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${txt}</span>
+    <button class="btn sm" data-id="${esc(x.id)}" onclick="anularCG(this.dataset.id)">Anular</button></div></div>`;
+  return `<div class="card" style="margin-top:12px"><h3>💰 Resultado del proyecto <small class="meta">· sin IGV</small></h3>
+    <table>${fila('Cobrado', f.cobrado || 0)}${fila('Salidas de almacén', f.almacen)}${fila('Compras directas', f.totCompras)}${fila('Gastos', f.totGastos)}${fila('Costo total', f.costo, 1)}
+    <tr><td><b>Margen</b></td><td class="n"><b style="color:${f.margen < 0 ? 'var(--bad)' : 'inherit'}">${f.margen == null ? 'falta lo cobrado' : money(f.margen) + (f.margenPct != null ? ' (' + fmtN(f.margenPct) + ' %)' : '')}</b></td></tr></table>
+    ${f.compras.length ? '<div style="margin-top:10px"><b>🛒 Compras directas</b> <small class="meta">· no tocan el stock</small></div>' + f.compras.map(x => item(x,
+      esc(x.mat) + ' · ' + fmtN(x.q) + ' ' + esc(x.un) + (x.prov ? ' · ' + esc(x.prov) : '') + (x.oc ? ' · ' + esc(x.oc) : '') + (x.mon !== 'PEN' ? ' · ' + esc(x.mon) + ' TC ' + fmtN(x.tc) : ''))).join('') : ''}
+    ${f.gastos.length ? '<div style="margin-top:10px"><b>🧾 Gastos</b></div>' + f.gastos.map(x => item(x, esc(x.con) + (x.comp ? ' · ' + esc(x.comp) : '') + (x.nota ? ' · ' + esc(x.nota) : ''))).join('') : ''}
+    <div class="acciones"><button class="btn sm" onclick="formCG('compra')">＋ Compra directa</button><button class="btn sm" onclick="formCG('gasto')">＋ Gasto</button>
+      <button class="btn sm" onclick="formCG('cobrado')">✏️ Cobrado</button></div><div id="pFinForm"></div></div>`;
+}
+function formCG(tipo){
+  const hoy = new Date().toISOString().slice(0, 10), inp = (id, ph, t, v) => `<input id="${id}" type="${t || 'text'}" placeholder="${ph}" value="${v == null ? '' : esc(v)}" style="margin-bottom:6px">`;
+  let h;
+  if (tipo === 'cobrado') h = `<label>Monto cobrado al cliente (S/ sin IGV)</label>${inp('fcMonto', 'Ej. 1500', 'text', S.pryActual.fin.cobrado)}`;
+  else if (tipo === 'gasto') h = `${inp('fcFecha', '', 'date', hoy)}<select id="fcCon" style="margin-bottom:6px">${CONCEPTOS_GASTO.map(c => `<option>${c}</option>`).join('')}</select>
+    ${inp('fcMonto', 'Monto S/ sin IGV')}${inp('fcComp', 'Comprobante (opcional)')}${inp('fcNota', 'Nota (opcional)')}`;
+  else h = `${inp('fcFecha', '', 'date', hoy)}${inp('fcOc', 'OC / comprobante')}${inp('fcProv', 'Proveedor')}${inp('fcMat', 'Material')}
+    <div class="fila">${inp('fcCant', 'Cantidad')}${inp('fcUnid', 'Unidad (UND, M, PLANCHA…)')}</div>
+    <div class="fila">${inp('fcPu', 'Precio unitario')}<select id="fcMon" style="margin-bottom:6px"><option>PEN</option><option>USD</option></select>${inp('fcTc', 'TC (si es USD)')}</div>
+    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="fcIgv"> El precio incluye IGV (se guarda sin IGV)</label>${inp('fcNota', 'Nota (opcional)')}`;
+  $('pFinForm').innerHTML = `<div class="card" style="margin-top:8px">${h}<div class="acciones"><button class="btn sm pri" onclick="guardarCG('${tipo}')">Guardar</button>
+    <button class="btn sm" onclick="$('pFinForm').innerHTML=''">Cancelar</button></div></div>`;
+}
+async function guardarCG(tipo){
+  const c = S.pryActual.proyecto.c, v = id => ($(id) ? $(id).value.trim() : '');
+  try {
+    if (tipo === 'cobrado') await api('cobradoProyecto', c, v('fcMonto').replace(',', '.'));
+    else if (tipo === 'gasto') await api('registrarGastoProyecto', {proyecto: c, fecha: v('fcFecha'), concepto: v('fcCon'), monto: v('fcMonto'), comprobante: v('fcComp'), nota: v('fcNota')});
+    else await api('registrarCompraProyecto', {proyecto: c, fecha: v('fcFecha'), oc: v('fcOc'), proveedor: v('fcProv'), material: v('fcMat'), cantidad: v('fcCant'),
+      unidad: v('fcUnid'), pUnit: v('fcPu'), moneda: v('fcMon'), tc: v('fcTc'), incluyeIgv: $('fcIgv').checked ? 'SI' : 'NO', nota: v('fcNota')});
+    toast('✅ Guardado'); await refrescarProyecto(c);
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+async function anularCG(id){
+  if (!confirm('¿Anular ' + id + '? No se borra: queda como anulado.')) return;
+  try { await api('anularCompraGasto', id); toast('Anulado'); await refrescarProyecto(S.pryActual.proyecto.c); }
+  catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+async function refrescarProyecto(c){
+  const r = await api('resumenProyecto', c);
+  if (S.pryDet) S.pryDet[c] = r; else S.pryDet = {[c]: r};
+  verProyecto(c, true); cargarProyectos();
 }
 /* v2.14: herramientas prestadas al proyecto (las devueltas no suman costo) */
 function htmlHerrProyecto(h){
