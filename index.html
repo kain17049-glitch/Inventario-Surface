@@ -375,7 +375,8 @@
     <button class="btn pri big" style="margin:0 0 12px" onclick="abrirNuevoProyecto(false)">＋ Nuevo proyecto</button>
     <div id="pDetalle"></div>
     <div class="card"><div class="seg" id="pFiltro"><button class="on" data-f="Activo">Activos</button><button data-f="Cerrado">Cerrados</button><button data-f="">Todos</button></div>
-      <div id="pLista"><div class="ayuda">Cargando…</div></div></div>
+      <div id="pLista"><div class="ayuda">Cargando…</div></div>
+      <div class="acciones" style="margin-top:10px"><button class="btn sm" onclick="descargarCerrados()">🗜️ Descargar todos los cerrados (ZIP de Excel)</button></div></div>
   </section>
 
   <!-- ===== MÁQUINAS ===== -->
@@ -623,7 +624,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.17"></script>
+<script src="offline.js?v=2.19"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1297,7 +1298,7 @@ async function verProyecto(c, sinScroll){
       <div class="acciones">
         <button class="btn sm" onclick="imprimirProyecto()">🖨️ Imprimir resumen</button>
         <button class="btn sm" onclick="hojaConsumo()">📝 Hoja de consumo en blanco</button>
-        <button class="btn sm" onclick="exportarProyecto()">📤 Pasar a hoja</button>
+        <button class="btn sm" onclick="exportarProyecto()">⬇️ Descargar Excel</button>
         <button class="btn sm ${p.est === 'Cerrado' ? '' : 'peligro'}" data-c="${esc(p.c)}" data-e="${p.est === 'Cerrado' ? 'Activo' : 'Cerrado'}" onclick="estadoProyecto(this.dataset.c,this.dataset.e)">${p.est === 'Cerrado' ? 'Reabrir' : 'Cerrar proyecto'}</button>
         <button class="btn sm" onclick="$('pDetalle').innerHTML=''">✕</button>
       </div></div>`;
@@ -1382,12 +1383,38 @@ function hojaConsumo(){
   imprimir(`<h1>Hoja de consumo · ${esc(p.c)} · ${esc(p.n)}</h1><div class="sub">Anota todo lo que se retira para este proyecto y lo que se devuelve. Luego se registra en la app.</div>
     <table class="blanco"><tr><th style="width:11%">Fecha</th><th style="width:13%">Código</th><th>Material</th><th style="width:9%">Sale</th><th style="width:9%">Devuelve</th><th style="width:15%">Quién</th><th style="width:9%">Registrado ✓</th></tr>${filas}</table>`);
 }
-function exportarProyecto(){
-  const r = S.pryActual, p = r.proyecto;
-  exportar(`Consumo ${p.c} · ${p.n}`, ['Código', 'Material', 'Unidad', 'Salió', 'Devuelto', 'Usado', 'En uso', 'Costo'],
-    r.items.map(x => [x.c, x.d, x.u, x.sal, x.dev, x.neto, x.uso, x.val])
+function datosProyecto(r){
+  const p = r.proyecto;
+  return { titulo: `Consumo ${p.c} · ${p.n}`, enc: ['Código', 'Material', 'Unidad', 'Salió', 'Devuelto', 'Usado', 'En uso', 'Costo'],
+    filas: r.items.map(x => [x.c, x.d, x.u, x.sal, x.dev, x.neto, x.uso, x.val])
       .concat((r.herr || []).length ? [Array(8).fill(''), ['HERRAMIENTAS PRESTADAS', 'Herramienta', 'Unidad', 'Cant.', 'Salió', 'Volvió', 'Responsable', 'Estado']]
-        .concat(r.herr.map(x => [x.c, x.d, x.u, x.q, x.f, x.fdev, x.resp, x.est])) : []));
+        .concat(r.herr.map(x => [x.c, x.d, x.u, x.q, x.f, x.fdev, x.resp, x.est])) : []) };
+}
+function exportarProyecto(){
+  const d = datosProyecto(S.pryActual);
+  exportar(d.titulo, d.enc, d.filas, S.pryActual.proyecto.n || S.pryActual.proyecto.c);
+}
+/* v2.19: todos los proyectos cerrados en un ZIP · un Excel por proyecto, con el nombre con que se guardó */
+async function descargarCerrados(){
+  const l = (S.pryLista || []).filter(p => p.est === 'Cerrado');
+  if (!l.length){ toast('No hay proyectos cerrados.', true); return; }
+  try {
+    toast('Preparando ' + l.length + ' proyectos cerrados…');
+    if (typeof XLSX === 'undefined') await cargarScript(LIB_XLSX);
+    if (typeof JSZip === 'undefined') await cargarScript(LIB_ZIP);
+    const zip = new JSZip(), usados = {};
+    for (const p of l){
+      const r = (S.pryDet && S.pryDet[p.c]) || await api('resumenProyecto', p.c);
+      const d = datosProyecto(r);
+      let n = nombreArchivo(p.n || p.c);
+      if (usados[n.toLowerCase()]) n += ' (' + p.c + ')';
+      usados[n.toLowerCase()] = 1;
+      zip.file(n + '.xlsx', XLSX.write(libroExcel(d.titulo, d.enc, d.filas), { bookType: 'xlsx', type: 'array' }));
+    }
+    const f = new Date(), dd = String(f.getDate()).padStart(2, '0') + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + f.getFullYear();
+    bajarBlob(await zip.generateAsync({ type: 'blob' }), 'Proyectos cerrados ' + dd + '.zip');
+    toast('🗜️ ZIP descargado con ' + l.length + ' proyectos.');
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 
 /* ================= Consultar ================= */
@@ -1509,7 +1536,7 @@ function pintarCategoria(){
   const ubs = ubicTodas();
   S.catLista = lista;
   out.innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">🗂️ ${esc(fam.f)} <span class="meta">(${esc(fam.p)})</span></h3><button class="btn sm" onclick="exportarCategoria()">📤 Exportar</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">🗂️ ${esc(fam.f)} <span class="meta">(${esc(fam.p)})</span></h3><button class="btn sm" onclick="exportarCategoria()">⬇️ Descargar Excel</button></div>
     <div class="resumen">
       <div><b>${lista.length}</b><small>productos · ${lista.filter(x => x.total > 0).length} con stock</small></div>
       <div><b>${fmtN(suma('disp'))}</b><small>unidades disponibles</small></div>
@@ -1628,7 +1655,7 @@ async function generarKardex(){
       <tr><td colspan="4" class="meta">Saldo inicial</td><td class="n">${fmtN(k.saldoIni)}</td></tr>
       ${k.filas.map(f => `<tr><td style="white-space:nowrap">${esc(f.f)}</td><td><span class="badge ${esc(f.t)}">${esc(TIPOS[f.t] ? TIPOS[f.t].t : f.t)}</span><br><small class="meta">${esc(f.det)} · ${esc(f.us)}</small></td>
         <td class="n">${f.ent ? fmtN(f.ent) : ''}</td><td class="n">${f.sal ? fmtN(f.sal) : ''}</td><td class="n">${fmtN(f.saldo)}</td></tr>`).join('')}</table></div>
-      <div class="acciones"><button class="btn sm" onclick="imprimirKardex()">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="exportarKardex()">📤 Pasar a hoja (Excel)</button>
+      <div class="acciones"><button class="btn sm" onclick="imprimirKardex()">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="exportarKardex()">⬇️ Descargar Excel</button>
         ${k.minimoSugerido > 0 && k.minimoSugerido !== p.min ? `<button class="btn sm tq" onclick="aplicarMinimo()">Usar mínimo sugerido</button>` : ''}</div></div>`;
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
@@ -1666,7 +1693,29 @@ async function hojaControl(frec){
       <div class="firma"><div>Contó</div><div>Revisó</div></div>`);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
-async function exportar(titulo, enc, filas){
+const LIB_XLSX = [WEB + 'cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', WEB + 'cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
+const LIB_ZIP = [WEB + 'cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', WEB + 'cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
+/* v2.19: descarga directa en Excel (.xlsx) desde el navegador; si no carga la librería, se pasa a la hoja REPORTE como antes */
+function nombreArchivo(t){ return String(t || 'Reporte').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Reporte'; }
+function libroExcel(titulo, enc, filas){
+  filas = filas || [];
+  const ws = XLSX.utils.aoa_to_sheet([[titulo], ['Generado: ' + new Date().toLocaleString('es-PE') + ' por ' + (S.u || '')], []].concat([enc], filas));
+  ws['!cols'] = enc.map((h, i) => ({ wch: Math.min(60, filas.slice(0, 500).reduce((m, f) => Math.max(m, String(f[i] == null ? '' : f[i]).length), String(h).length) + 2) }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reporte'); return wb;
+}
+function bajarBlob(blob, nombre){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+async function exportar(titulo, enc, filas, nombre){
+  const n = nombreArchivo(nombre || titulo) + '.xlsx';
+  try {
+    if (typeof XLSX === 'undefined') await cargarScript(LIB_XLSX);
+    bajarBlob(new Blob([XLSX.write(libroExcel(titulo, enc, filas), { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), n);
+    toast('⬇️ Excel descargado: <b>' + esc(n) + '</b>');
+  } catch(e){ return exportarHoja(titulo, enc, filas); }
+}
+async function exportarHoja(titulo, enc, filas){
   try { await api('exportarReporte', titulo, enc, filas); toast('📤 Listo: está en la hoja <b>REPORTE</b>. Desde Google Sheets: Archivo → Descargar → Excel.'); }
   catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
@@ -1978,7 +2027,7 @@ async function generarConsumoArea(){
         ${a.items.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}</table></div></div>`).join('')
         || '<div class="ayuda">No hubo consumo interno en este periodo.</div>'}
       <div class="ayuda">Toca un área para ver qué productos usó. Los costos salen del precio registrado en las entradas.</div>
-      <div class="acciones"><button class="btn sm" onclick="imprimirConsumoArea()">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="exportarConsumoArea()">📤 Pasar a hoja (Excel)</button></div></div>`;
+      <div class="acciones"><button class="btn sm" onclick="imprimirConsumoArea()">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="exportarConsumoArea()">⬇️ Descargar Excel</button></div></div>`;
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
 function imprimirConsumoArea(){
