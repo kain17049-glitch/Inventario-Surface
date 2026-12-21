@@ -426,6 +426,18 @@
       <button class="btn pri big" onclick="inventarioA4()">🖨️ Imprimir / PDF en 1 hoja</button>
     </div>
     <div class="card">
+      <h3>📄 Inventario completo (producto por producto)</h3>
+      <div class="ayuda" style="margin-top:0">Todos los productos con stock, agrupados por ubicación. Puede salir en varias hojas, pero nunca más ancho que A4.</div>
+      <select id="icFiltro" onfocus="opcionesInventario()" onclick="opcionesInventario()"><option value="*">Todo el inventario</option></select>
+      <div class="acciones"><button class="btn sm pri" onclick="inventarioCompleto(false)">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="inventarioCompleto(true)">⬇️ Excel</button></div>
+    </div>
+    <div class="card">
+      <h3>🗑️ Bajas</h3>
+      <div class="ayuda" style="margin-top:0">Productos que salieron definitivamente (merma, desecho, pérdida, venta) con su motivo y valor, y máquinas dadas de baja.</div>
+      <div class="acciones"><button class="btn sm pri" onclick="verBajas()">Ver bajas</button><button class="btn sm" onclick="exportarBajas()">⬇️ Excel</button></div>
+      <div id="rBajas"></div>
+    </div>
+    <div class="card">
       <h3>👷 Cargo por responsable</h3>
       <div class="ayuda" style="margin-top:0">Qué herramientas o equipos tiene a su cargo cada persona y en qué condición (Nuevo, Bueno, Regular, Malo, Para renovar). Sale de “Datos adicionales” (responsable y estado físico) y de los préstamos abiertos.</div>
       <div class="acciones"><button class="btn sm pri" onclick="verCargos()">Ver responsables</button><button class="btn sm" onclick="formatoCargo()">📝 Formato en blanco</button></div>
@@ -643,7 +655,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.21"></script>
+<script src="offline.js?v=2.22"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1813,16 +1825,8 @@ async function inventarioA4(){
 }
 async function verCargos(){
   const box = $('rCargos'); box.innerHTML = '<div class="ayuda">Cargando…</div>';
-  try {
-    S.cargos = await api('cargosResponsables');
-    box.innerHTML = S.cargos.length ? S.cargos.map((g, i) => {
-      const cnt = {}; g.items.forEach(x => { const k = x.ef || 'Sin dato'; cnt[k] = (cnt[k] || 0) + 1; });
-      return `<div class="item"><div class="top"><span><b>${esc(g.resp)}</b></span><span>${g.items.length} ítems</span></div>
-        <div class="meta">${Object.keys(cnt).map(k => esc(k) + ': ' + cnt[k]).join(' · ')}</div>
-        <details><summary class="meta" style="cursor:pointer">Ver detalle</summary>${g.items.map(x => `<div class="meta">• ${esc(x.d)} <small>(${esc(x.c)})</small> · ${fmtN(x.q)} ${esc(x.u)} · ${esc(x.ef || 'sin condición')} · ${esc(x.tipo)}${x.f ? ' desde ' + esc(x.f) : ''}${x.pry ? ' · ' + esc(x.pry) : ''}</div>`).join('')}</details>
-        <div class="acciones"><button class="btn sm" data-i="${i}" onclick="imprimirCargo(+this.dataset.i)">🖨️ Acta de cargo</button></div></div>`;
-    }).join('') : '<div class="ayuda">Nadie tiene herramientas asignadas todavía. Asígnalas en Consultar → producto → 📋 Datos adicionales (Responsable y Estado físico).</div>';
-  } catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+  try { S.cargos = await api('cargosResponsables'); if (!S.cargos.length){ box.innerHTML = '<div class="ayuda">Nadie tiene herramientas asignadas todavía. Asígnalas en Consultar → producto → 📋 Datos adicionales (Responsable y Estado físico).</div>'; return; } pintarCargos(); }
+  catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
 }
 function htmlActaCargo(resp, items, vacias){
   const cel = (x, k) => `<td style="text-align:center">${x && x.ef === k ? '■' : '☐'}</td>`;
@@ -1862,13 +1866,14 @@ async function verConsumoMensual(){
       ${svgConsumo(r)}
       <h3 style="margin-top:10px">Por área <small class="meta">· sin IGV</small></h3>
       <div class="tabla-scroll"><table><tr><th>Área</th><th class="n">Promedio / mes</th>${r.meses.map(k => `<th class="n">${mesTxt(k)}</th>`).join('')}</tr>
-        ${r.areas.map(a => `<tr><td>${esc(a.area)}</td><td class="n"><b>${money(a.prom)}</b></td>${r.meses.map(k => `<td class="n">${a.m[k] ? money(a.m[k]) : '—'}</td>`).join('')}</tr>`).join('')}</table></div>
+        ${r.areas.map(a => `<tr style="cursor:pointer" data-a="${esc(a.area)}" onclick="detConsumo('area', this.dataset.a)"><td>${esc(a.area)} <small class="meta">🔍</small></td><td class="n"><b>${money(a.prom)}</b></td>${r.meses.map(k => `<td class="n" data-a="${esc(a.area)}" data-m="${k}" onclick="event.stopPropagation();detConsumo('area', this.dataset.a, this.dataset.m)">${a.m[k] ? money(a.m[k]) : '—'}</td>`).join('')}</tr>`).join('')}</table></div>
+      <div class="ayuda">Toca un área o un mes para ver qué salidas lo forman.</div><div id="rConsDet"></div>
       <h3 style="margin-top:10px">Top 15 por valor</h3>
       <div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Prom. / mes</th><th class="n">Valor</th></tr>
-        ${r.topValor.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)}</td><td class="n">${money(x.v)}</td></tr>`).join('')}</table></div>
+        ${r.topValor.map(x => `<tr style="cursor:pointer" data-c="${esc(x.c)}" onclick="detConsumo('prod', this.dataset.c)"><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)}</td><td class="n">${money(x.v)}</td></tr>`).join('')}</table></div>
       <h3 style="margin-top:10px">Top 15 por cantidad</h3>
       <div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Prom. / mes</th></tr>
-        ${r.topCant.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)} ${esc(x.u)}</td></tr>`).join('')}</table></div>
+        ${r.topCant.map(x => `<tr style="cursor:pointer" data-c="${esc(x.c)}" onclick="detConsumo('prod', this.dataset.c)"><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)} ${esc(x.u)}</td></tr>`).join('')}</table></div>
       <div class="ayuda">Consumo = salidas y lo prestado que se gastó, menos lo que volvió de proyectos. Los meses sin datos al inicio no cuentan para el promedio.</div>
       <div class="acciones"><button class="btn sm" onclick="exportarConsumoMensual()">⬇️ Descargar Excel</button></div>`;
   } catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
@@ -1879,6 +1884,114 @@ function exportarConsumoMensual(){
     .concat([['', '', '', '', ...r.meses.map(() => '')]])
     .concat(r.topValor.map(x => ['Top valor', x.c + ' · ' + x.d, x.q + ' ' + x.u, x.prom, ...r.meses.map(k => (x.m[k] || 0))]));
   exportar('Consumo mensual', ['Tipo', 'Área / producto', 'Cantidad total', 'Promedio mensual', ...r.meses.map(mesTxt)], filas, 'Consumo mensual');
+}
+/* v2.22: detalle de consumo (el "por qué" de cada cifra) */
+function detConsumo(tipo, key, mes){
+  const r = S.consumoM; if (!r || !r.det) return;
+  const l = r.det.filter(x => (tipo === 'area' ? x.area === key : x.c === key) && (!mes || x.mes === mes));
+  S.consDet = {tit: (tipo === 'area' ? key : (l[0] ? l[0].d : key)) + (mes ? ' · ' + mesTxt(mes) : ''), l: l};
+  const tot = l.reduce((s, x) => s + x.v, 0);
+  const box = $('rConsDet'); if (!box) return;
+  box.innerHTML = `<div class="card" style="margin-top:10px;border-color:var(--acc2)"><div class="top"><b>🔍 ${esc(S.consDet.tit)}</b><button class="btn sm" onclick="$('rConsDet').innerHTML=''">✕</button></div>
+    <div class="meta">${l.length} movimientos · ${money(tot)}</div>
+    ${l.map(x => `<div class="item"><div class="top"><span>${esc(x.f)} · ${esc(x.id)} · ${esc(x.t === 'DEVOLUCION' ? 'Devolución' : x.t === 'CONSUMO' ? 'Consumo de préstamo' : 'Salida')}</span><span>${money(x.v)}</span></div>
+      <div><b>${esc(x.d)}</b> <small class="meta">${esc(x.c)}</small> · ${fmtN(x.q)} ${esc(x.u)}</div>
+      <div class="meta">${[x.pry && '📁 ' + x.pry, x.ar && '🏢 ' + x.ar, x.resp && '👤 ' + x.resp, x.usr && '✍️ ' + x.usr].filter(Boolean).map(esc).join(' · ')}</div>
+      ${x.nota ? `<div class="meta">📝 ${esc(x.nota)}</div>` : '<div class="meta" style="opacity:.6">Sin nota</div>'}</div>`).join('') || '<div class="ayuda">Sin movimientos.</div>'}
+    <div class="acciones"><button class="btn sm" onclick="exportarDetConsumo()">⬇️ Descargar Excel</button></div></div>`;
+  box.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function exportarDetConsumo(){
+  const d = S.consDet; if (!d) return;
+  exportar('Detalle consumo · ' + d.tit, ['Fecha', 'ID', 'Tipo', 'Código', 'Producto', 'Cantidad', 'Unidad', 'Valor sin IGV', 'Proyecto', 'Área', 'Retiró', 'Registró', 'Nota'],
+    d.l.map(x => [x.f, x.id, x.t, x.c, x.d, x.q, x.u, x.v, x.pry, x.ar, x.resp, x.usr, x.nota]), 'Detalle consumo ' + d.tit);
+}
+/* v2.22: reporte de bajas */
+async function verBajas(){
+  try {
+    const r = S.bajas = await api('reporteBajas');
+    $('rBajas').innerHTML = `<div class="meta" style="margin:8px 0">${r.prods.length} productos dados de baja · ${money(r.valor)} sin IGV · ${r.maq.length} máquinas de baja</div>` +
+      (r.prods.length ? '<h3 style="margin-top:10px">📦 Productos</h3>' + r.prods.map(x => `<div class="item"><div class="top"><span>${esc(x.c)} · ${esc(x.f)}</span><span>${money(x.v)}</span></div>
+        <div>${esc(x.d)}</div><div class="meta">${fmtN(x.q)} ${esc(x.u)} · 📍 ${esc(x.ub)}${x.motivo ? ' · ' + esc(x.motivo) : ''} · ${esc(x.usr)}</div>${x.nota ? `<div class="meta">📝 ${esc(x.nota)}</div>` : ''}</div>`).join('') : '') +
+      (r.maq.length ? '<h3 style="margin-top:10px">⚙️ Máquinas</h3>' + r.maq.map(m => `<div class="item"><div class="top"><span>${esc(m.c)} · ${esc(m.n)}</span><span class="badge BAJA">⚫ De baja</span></div>
+        <div class="meta">${esc([m.tipo, m.mar, m.mod, m.ser].filter(Boolean).join(' · '))}${m.ub ? ' · 📍 ' + esc(m.ub) : ''}</div>${m.notas ? `<div class="meta">📝 ${esc(m.notas)}</div>` : ''}</div>`).join('') : '') +
+      (!r.prods.length && !r.maq.length ? '<div class="meta">No hay bajas registradas.</div>' : '');
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+async function exportarBajas(){
+  try {
+    const r = S.bajas || (S.bajas = await api('reporteBajas'));
+    const f = r.prods.map(x => ['Producto', x.f, x.id, x.c, x.d, x.fam, x.q, x.u, x.ub, x.v, x.motivo, x.nota, x.usr])
+      .concat(r.maq.map(m => ['Máquina', '', '', m.c, m.n + (m.mar ? ' · ' + m.mar : '') + (m.mod ? ' ' + m.mod : ''), m.tipo, 1, 'UND', m.ub, '', 'De baja', m.notas, '']));
+    exportar('Bajas', ['Tipo', 'Fecha', 'ID', 'Código', 'Descripción', 'Familia / tipo', 'Cantidad', 'Unidad', 'Ubicación', 'Valor sin IGV', 'Motivo', 'Nota', 'Registró'], f, 'Bajas');
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+/* v2.22: inventario completo producto por producto (varias hojas, nunca más ancho que A4) */
+const IC_CSS = `<style>.ic{font:8.5px/1.25 Arial,sans-serif!important;color:#000!important;width:100%}.ic h1{font-size:14px!important;margin:0 0 2px!important}
+  .ic table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
+  .ic th,.ic td{border:0!important;border-bottom:1px solid #ccc!important;padding:1.5px 3px!important;font-size:8.5px!important;line-height:1.25!important;color:#000!important;overflow-wrap:anywhere;word-break:break-word;vertical-align:top;height:auto!important}
+  .ic th{background:#eee!important;font-weight:bold!important;border-bottom:1px solid #888!important}.ic thead{display:table-header-group}.ic tr{break-inside:avoid}
+  .ic .n{text-align:right!important;white-space:nowrap}.ic .g td{background:#f3f0ff!important;font-weight:bold!important;border-bottom:1px solid #888!important}</style>`;
+async function inventarioCompleto(excel){
+  const f = $('icFiltro').value || '*';
+  try {
+    toast('Preparando inventario…');
+    const r = await api('stockPorUbicacion', f);
+    const tit = 'Inventario ' + (f === '*' ? 'completo' : f);
+    if (excel) return exportar(tit, ['Ubicación', 'Código', 'Producto', 'Familia', 'Estado', 'Cantidad', 'Unidad', 'Costo unit. sin IGV', 'Valor sin IGV'],
+      r.items.map(i => [i.ub, i.c, i.d, i.fam, EST[i.e] || i.e, i.q, i.u, i.cp, i.v]), tit);
+    const g = {}; r.items.forEach(i => (g[i.ub] = g[i.ub] || []).push(i));
+    const nom = c => { const u = S.ubicaciones.find(x => x.c === c); return u ? c + ' · ' + u.a + ' · ' + u.d : c; };
+    imprimir(IC_CSS + `<div class="ic"><h1>${esc(tit)}</h1><div class="sub">${new Date().toLocaleString('es-PE')} · ${esc(S.u)} · ${new Set(r.items.map(i => i.c)).size} productos · ${money(r.valor)} sin IGV</div>
+      <table><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:13mm"><col style="width:17mm"><col style="width:15mm"><col style="width:17mm"></colgroup>
+      <thead><tr><th>Código</th><th>Producto</th><th>Familia</th><th>Estado</th><th class="n">Cantidad</th><th class="n">Costo</th><th class="n">Valor</th></tr></thead>
+      <tbody>${Object.keys(g).map(ub => `<tr class="g"><td colspan="7">📍 ${esc(nom(ub))} · ${g[ub].length} ítems · ${money(g[ub].reduce((s, i) => s + i.v, 0))}</td></tr>` +
+        g[ub].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.fam)}</td><td>${esc(i.e === 'DISPONIBLE' ? '' : (EST[i.e] || i.e))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}</tbody></table></div>`);
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+function opcionesInventario(){
+  const s = $('icFiltro'); if (!s || s.options.length > 1) return;
+  const alms = [...new Set(S.ubicaciones.map(u => u.a))];
+  s.innerHTML = '<option value="*">Todo el inventario</option>' + alms.map(a => `<optgroup label="${esc(a)}"><option value="${esc(a)}">Todo ${esc(a)}</option>${S.ubicaciones.filter(u => u.a === a).map(u => `<option value="${esc(u.c)}">${esc(u.c)} · ${esc(u.d)}</option>`).join('')}</optgroup>`).join('');
+}
+/* v2.22: responsables por área, con filtro por zona */
+const AREAS_RESP = () => [...new Set((S.areas || []).concat(['Taller', 'Área gráfica', 'Oficinas', 'Ventas', 'Obra / externo']))];
+function pintarCargos(){
+  const box = $('rCargos'); const all = S.cargos || [];
+  const fa = S.cgArea || '*', fz = S.cgZona || '*';
+  const zonas = [...new Set(all.flatMap(g => g.items.flatMap(x => String(x.ub || '').split(', ').filter(Boolean))))].sort();
+  const areas = [...new Set(all.map(g => g.area || 'Sin área'))].sort((a, b) => (a === 'Sin área') - (b === 'Sin área') || a.localeCompare(b));
+  const gr = all.map((g, i) => ({g, i, items: g.items.filter(x => fz === '*' || String(x.ub || '').split(', ').indexOf(fz) >= 0)}))
+    .filter(x => x.items.length && (fa === '*' || (x.g.area || 'Sin área') === fa));
+  const porArea = {}; gr.forEach(x => (porArea[x.g.area || 'Sin área'] = porArea[x.g.area || 'Sin área'] || []).push(x));
+  const chip = (v, t, on, fn) => `<button class="chip ${on ? 'on' : ''}" data-v="${esc(v)}" onclick="${fn}(this.dataset.v)">${esc(t)}</button>`;
+  box.innerHTML = `<div class="chips" style="margin:8px 0">${chip('*', 'Todas las áreas', fa === '*', 'cgFiltrarArea')}${areas.map(a => chip(a, a, fa === a, 'cgFiltrarArea')).join('')}</div>
+    <div class="fila"><select onchange="cgFiltrarZona(this.value)"><option value="*">Todas las zonas</option>${zonas.map(z => `<option ${z === fz ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+      <button class="btn sm" onclick="imprimirCargosLista()">🖨️ Lista completa</button></div>
+    ${Object.keys(porArea).sort((a, b) => (a === 'Sin área') - (b === 'Sin área') || a.localeCompare(b)).map(a => `<h3 style="margin-top:12px">🏢 ${esc(a)}</h3>` + porArea[a].map(({g, i, items}) => {
+      const cnt = {}; items.forEach(x => { const k = x.ef || 'Sin dato'; cnt[k] = (cnt[k] || 0) + 1; });
+      return `<div class="item"><div class="top"><span><b>${esc(g.resp)}</b></span><span>${items.length} ítems</span></div>
+        <div class="meta">${Object.keys(cnt).map(k => esc(k) + ': ' + cnt[k]).join(' · ')}</div>
+        ${S.soloConsulta ? '' : `<div class="fila" style="margin-top:4px"><select data-r="${esc(g.resp)}" onchange="cambiarAreaResp(this.dataset.r, this.value)"><option value="">Área: sin asignar</option>${AREAS_RESP().map(x => `<option ${x === g.area ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`}
+        <details><summary class="meta" style="cursor:pointer">Ver detalle</summary>${items.map(x => `<div class="meta">• ${esc(x.d)} <small>(${esc(x.c)})</small> · ${fmtN(x.q)} ${esc(x.u)} · ${esc(x.ub || '')} · ${esc(x.ef || 'sin condición')} · ${esc(x.tipo)}${x.f ? ' desde ' + esc(x.f) : ''}${x.pry ? ' · ' + esc(x.pry) : ''}</div>`).join('')}</details>
+        <div class="acciones"><button class="btn sm" data-i="${i}" onclick="imprimirCargo(+this.dataset.i)">🖨️ Acta de cargo</button></div></div>`;
+    }).join('')).join('') || '<div class="ayuda">No hay nada con ese filtro.</div>'}`;
+  S.cgVista = porArea;
+}
+function cgFiltrarArea(v){ S.cgArea = v; pintarCargos(); }
+function cgFiltrarZona(v){ S.cgZona = v; pintarCargos(); }
+async function cambiarAreaResp(n, a){
+  try { await api('guardarAreaResponsable', n, a); const g = S.cargos.find(x => x.resp === n); if (g) g.area = a; toast('✅ ' + esc(n) + ' → ' + esc(a || 'sin área')); pintarCargos(); }
+  catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+function imprimirCargosLista(){
+  const pa = S.cgVista || {};
+  imprimir(IC_CSS + `<div class="ic"><h1>Herramientas y equipos por responsable</h1><div class="sub">${new Date().toLocaleString('es-PE')}${S.cgArea && S.cgArea !== '*' ? ' · Área: ' + esc(S.cgArea) : ''}${S.cgZona && S.cgZona !== '*' ? ' · Zona: ' + esc(S.cgZona) : ''}</div>
+    <table><colgroup><col style="width:15mm"><col><col style="width:16mm"><col style="width:16mm"><col style="width:17mm"><col style="width:22mm"></colgroup>
+    <thead><tr><th>Código</th><th>Herramienta / equipo</th><th class="n">Cant.</th><th>Ubicación</th><th>Condición</th><th>Tipo</th></tr></thead><tbody>
+    ${Object.keys(pa).sort().map(a => `<tr class="g"><td colspan="6">🏢 ${esc(a)}</td></tr>` + pa[a].map(({g, items}) => `<tr class="g"><td colspan="6" style="background:#fafafa!important">👤 ${esc(g.resp)} · ${items.length} ítems</td></tr>` +
+      items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td>${esc(x.ub || '')}</td><td>${esc(x.ef || '—')}</td><td>${esc(x.tipo)}${x.f ? ' ' + esc(x.f) : ''}</td></tr>`).join('')).join('')).join('')}
+    </tbody></table></div>`);
 }
 function imprimir(html){ $('print').innerHTML = html; setTimeout(() => window.print(), 150); }
 
