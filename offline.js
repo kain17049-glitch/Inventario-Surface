@@ -5,7 +5,7 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.19';
+const APP_VER = '2.21';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
                   'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
@@ -368,7 +368,7 @@ const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'r
   'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto'];
 const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
-  if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0) throw new Error(MSG_CONSULTA);
+  if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0 && !(S.operario && fn === 'registrar')) throw new Error(MSG_CONSULTA);
   try { return await rutaApi(fn, args); }
   catch(e){
     if (/SESION:/.test(e.message)){ toast(esc(e.message.replace(/^.*SESION:\s*/, '')), true); salir(); }
