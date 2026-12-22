@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.22';
+const APP_VER = '2.23';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
@@ -365,7 +365,7 @@ async function apiRapida(fn, args, pintar){
 /* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
 const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',
   'crearMaquina', 'editarMaquina', 'crearPlan', 'editarPlan', 'abrirOrden', 'cerrarOrden', 'anularOrden', 'guardarFoto', 'guardarDetalle',
-  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable'];
+  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios'];
 const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
   if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0 && !(S.operario && fn === 'registrar')) throw new Error(MSG_CONSULTA);

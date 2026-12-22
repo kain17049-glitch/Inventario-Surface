@@ -181,6 +181,7 @@
   body.solo-consulta [onclick^="abrirNuevoProducto("],
   body.solo-consulta [onclick^="silenciar("],
   body.solo-consulta [onclick^="posponer("],
+  body.solo-consulta [onclick^="activarRecordatorios("],
   body.solo-consulta [onclick^="pedirAnular("],
   body.solo-consulta [onclick^="nuevoPlan("],
   body.solo-consulta [onclick^="irContar("],
@@ -259,7 +260,6 @@
     <div id="iniBajo"></div>
     <div id="iniRecordatorios"></div>
     <div id="iniMant"></div>
-    <div id="iniKardex"></div>
     <div id="iniEstados"></div>
     <div class="card"><h3>Últimos movimientos</h3><div id="iniUltimos"><div class="ayuda">Cargando…</div></div></div>
   </section>
@@ -398,8 +398,8 @@
   <!-- ===== REPORTES ===== -->
   <section id="vReportes" class="vista">
     <h2>Reportes</h2>
-    <div class="card">
-      <h3>📒 Kardex de un producto</h3>
+    <div class="card oculto" id="kCard">
+      <h3>📒 Historial de un producto</h3>
       <div class="fila"><input id="kCodigo" placeholder="Producto" autocomplete="off"><button class="btn cam" onclick="abrirEscaner('kardex')">📷</button></div>
       <div id="kSug" class="sug oculto"></div>
       <div class="fila">
@@ -407,12 +407,12 @@
         <div><label for="kHasta">Hasta</label><input id="kHasta" type="date"></div>
       </div>
       <div class="acciones"><button class="btn sm" onclick="rangoK(0)">Hoy</button><button class="btn sm" onclick="rangoK(7)">7 días</button><button class="btn sm" onclick="rangoK('mes')">Este mes</button><button class="btn sm" onclick="rangoK(90)">90 días</button></div>
-      <button class="btn pri big" onclick="generarKardex()">Ver kardex</button>
+      <button class="btn pri big" onclick="generarKardex()">Ver historial</button>
     </div>
     <div id="kResultado"></div>
     <div class="card">
       <h3>🏢 Consumo por área</h3>
-      <div class="ayuda" style="margin-top:0">Cuánto material gastó cada área (oficina, área gráfica, taller, mantenimiento…) y cuánto los proyectos.</div>
+      <div class="ayuda" style="margin-top:0">Cuánto material gastó cada área y cuánto los proyectos. Las herramientas y la ropa entregadas, y lo que va a Ecomedic, salen aparte y no suman.</div>
       <div class="fila">
         <div><label for="cDesde">Desde</label><input id="cDesde" type="date"></div>
         <div><label for="cHasta">Hasta</label><input id="cHasta" type="date"></div>
@@ -421,15 +421,11 @@
     </div>
     <div id="cResultado"></div>
     <div class="card">
-      <h3>🗂️ Inventario en 1 hoja (A4)</h3>
-      <div class="ayuda" style="margin-top:0">Resumen por almacén: familias con cantidad de productos y valor, y los productos principales. Se ajusta solo para que salga en una sola hoja.</div>
-      <button class="btn pri big" onclick="inventarioA4()">🖨️ Imprimir / PDF en 1 hoja</button>
-    </div>
-    <div class="card">
-      <h3>📄 Inventario completo (producto por producto)</h3>
-      <div class="ayuda" style="margin-top:0">Todos los productos con stock, agrupados por ubicación. Puede salir en varias hojas, pero nunca más ancho que A4.</div>
-      <select id="icFiltro" onfocus="opcionesInventario()" onclick="opcionesInventario()"><option value="*">Todo el inventario</option></select>
-      <div class="acciones"><button class="btn sm pri" onclick="inventarioCompleto(false)">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="inventarioCompleto(true)">⬇️ Excel</button></div>
+      <h3>📄 Inventario</h3>
+      <div class="ayuda" style="margin-top:0" id="invAyuda">Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.</div>
+      <div class="seg"><button id="invR" class="on" onclick="modoInventario('R')">Resumido (1 hoja)</button><button id="invC" onclick="modoInventario('C')">Completo</button></div>
+      <select id="icFiltro" class="oculto" style="margin-top:8px" onfocus="opcionesInventario()" onclick="opcionesInventario()"><option value="*">Todo el inventario</option></select>
+      <div class="acciones"><button class="btn sm pri" onclick="sacarInventario(false)">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="sacarInventario(true)">⬇️ Excel</button></div>
     </div>
     <div class="card">
       <h3>🗑️ Bajas</h3>
@@ -449,11 +445,6 @@
       <div class="fila"><select id="cmMeses"><option value="3">Últimos 3 meses</option><option value="6" selected>Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select>
         <button class="btn pri" onclick="verConsumoMensual()">Ver consumo</button></div>
       <div id="rConsumo"></div>
-    </div>
-    <div class="card">
-      <h3>📋 Hoja de control (productos con seguimiento)</h3>
-      <div class="ayuda" style="margin-top:0">Lista para imprimir y contar en físico: productos marcados con kardex Diario o Semanal.</div>
-      <div class="acciones"><button class="btn sm" onclick="hojaControl('DIARIO')">Diarios</button><button class="btn sm" onclick="hojaControl('SEMANAL')">Semanales</button><button class="btn sm" onclick="hojaControl('')">Todos</button></div>
     </div>
     <div class="card">
       <h3>🏷️ Etiquetas</h3>
@@ -509,8 +500,7 @@
     <div><label for="npUbic">Ubicación habitual</label><select id="npUbic"></select></div>
     <div><label for="npMin">Stock mínimo</label><input id="npMin" type="number" inputmode="decimal" placeholder="0"></div>
   </div>
-  <label for="npKdx">Seguimiento kardex</label>
-  <select id="npKdx"><option value="NO">No</option><option value="DIARIO">Diario (alta rotación)</option><option value="SEMANAL">Semanal</option></select>
+  <select id="npKdx" class="oculto"><option value="NO">No</option><option value="DIARIO">Diario (alta rotación)</option><option value="SEMANAL">Semanal</option></select>
   <label for="npBar">Código de barras de fábrica</label>
   <div class="fila"><input id="npBar" placeholder="Opcional · varios: 123 / 456"><button class="btn cam" onclick="abrirEscaner('npBar')">📷</button></div>
   <div class="fila">
@@ -655,7 +645,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.22"></script>
+<script src="offline.js?v=2.23"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -833,10 +823,7 @@ function pintarInicio(r){
   {
     $('kProd').textContent = r.productos; $('kHoy').textContent = r.movHoy;
     $('kValor').textContent = corto(r.valor); $('kValorIgv').textContent = r.valor ? 'con IGV ' + corto(conIgv(r.valor)) : '';
-    $('iniRecordatorios').innerHTML = htmlRecordatorios(r.vencidos, r.abiertos);
-    $('iniKardex').innerHTML = r.kardexHoy.length ? `<div class="card"><h3>📋 Toca contar (${r.kardexHoy.length})</h3>${r.kardexHoy.slice(0, 8).map(k =>
-      `<div class="item"><div class="top"><span>${esc(k.c)} · ${k.kdx === 'DIARIO' ? 'Diario' : 'Semanal'}</span><span>${k.ultimo ? 'Último: ' + esc(k.ultimo) : 'Nunca contado'}</span></div>
-       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(k.d)}</b><button class="btn sm" data-c="${esc(k.c)}" onclick="irContar(this.dataset.c)">Contar</button></div></div>`).join('')}</div>` : '';
+    $('iniRecordatorios').innerHTML = htmlRecordatorios(r.vencidos, r.abiertos, r.sinAviso);
     $('iniBajo').innerHTML = htmlStockBajo(r.bajo);
     $('iniEstados').innerHTML = (r.estados.REVISION || r.estados.VENTA) ? `<div class="acciones" style="margin:-2px 0 12px">
       ${r.estados.REVISION ? `<button class="btn sm" onclick="ir('vConsultar');verEstado('REVISION')">🔧 ${r.estados.REVISION} en revisión técnica</button>` : ''}
@@ -865,7 +852,7 @@ function htmlStockBajo(l){
     <div>${l.slice(3).map(fila).join('')}</div>
     <button class="btn sm" style="margin-top:8px" onclick="ir('vConsultar');verStockBajo()">Abrir lista completa</button></details>`;
 }
-function htmlRecordatorios(venc, abiertos){
+function htmlRecordatorios(venc, abiertos, sinAviso){
   let html = '';
   if (venc.length){
     const grupos = {};
@@ -878,7 +865,12 @@ function htmlRecordatorios(venc, abiertos){
       ${orden.map(g => `<h3 style="margin:12px 0 0">${esc(g.k)} (${g.l.length})</h3>${g.l.map(htmlPendiente).join('')}`).join('')}</details>`;
   }
   if (abiertos) html += `<button class="btn sm" style="margin:-4px 0 12px" onclick="ir('vConsultar');verPendientes()">🤝 ${abiertos} en uso / prestados · ver todos</button>`;
+  if (sinAviso) html += ` <button class="btn sm" style="margin:-4px 0 12px;border-color:var(--warn)" onclick="activarRecordatorios()">🔔 ${sinAviso} sin recordatorio · activar</button>`;
   return html;
+}
+async function activarRecordatorios(){
+  try { const r = await api('activarRecordatorios'); toast('🔔 ' + r.n + ' préstamos con recordatorio (7 días si es de proyecto, 30 si es de uso fijo).'); cargarInicio(); }
+  catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 function irContar(c){
   ir('vRegistrar'); setTipo('CONTEO');
@@ -1532,7 +1524,7 @@ async function consultar(txt){
       <div class="acciones"><button class="btn sm" data-c="${esc(p.c)}" onclick="abrirEditarProducto(this.dataset.c)">✏️ Editar datos</button>
         <button class="btn sm" data-c="${esc(p.c)}" onclick="abrirFotos(this.dataset.c)">📷 Fotos (${nFotos(p.c)})</button>
         <button class="btn sm" data-c="${esc(p.c)}" onclick="abrirDet(this.dataset.c)">📋 Datos adicionales</button>
-        <button class="btn sm" data-c="${esc(p.c)}" onclick="kardexDe(this.dataset.c)">📒 Kardex</button></div></div>
+        <button class="btn sm" data-c="${esc(p.c)}" onclick="kardexDe(this.dataset.c)">📒 Historial</button></div></div>
       <div class="card"><h3>Últimos movimientos</h3>${r.ultimos.map(m => htmlMov(m, true)).join('') || '<div class="ayuda">Ninguno.</div>'}</div>`;
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
@@ -1707,7 +1699,7 @@ function rangoK(n){
   if (n === 'mes') d = new Date(h.getFullYear(), h.getMonth(), 1); else d.setDate(h.getDate() - n);
   $('kDesde').value = hoyISO(d); $('kHasta').value = hoyISO(h);
 }
-function kardexDe(c){ ir('vReportes'); $('kCodigo').value = c; generarKardex(); }
+function kardexDe(c){ ir('vReportes'); $('kCard').classList.remove('oculto'); $('kCodigo').value = c; generarKardex(); }
 async function generarKardex(){
   let c = $('kCodigo').value.trim();
   if (!S.porCodigo[c.toUpperCase()]){ const l = buscarLocal(c); if (l.length === 1) c = l[0].c; else { pintarSugerencias($('kSug'), l, p => { $('kCodigo').value = p.c; generarKardex(); }); if (!l.length) toast('Elige un producto.', true); return; } }
@@ -1757,16 +1749,6 @@ function exportarKardex(){
   exportar(`Kardex ${p.c} · ${p.d} · ${k.desde} al ${k.hasta}`, ['Fecha', 'N°', 'Tipo', 'Detalle', 'Usuario', 'Entrada', 'Salida', 'Saldo'],
     [['', '', 'Saldo inicial', '', '', '', '', k.saldoIni]].concat(k.filas.map(f => [f.f, f.id, TIPOS[f.t] ? TIPOS[f.t].t : f.t, f.det, f.us, f.ent || '', f.sal || '', f.saldo])));
 }
-async function hojaControl(frec){
-  try {
-    const l = (await api('listaKardex')).filter(x => !frec || x.kdx === frec);
-    if (!l.length){ toast('No hay productos con seguimiento ' + (frec ? frec.toLowerCase() : '') + '. Actívalo en ✏️ Editar datos del producto.', true); return; }
-    imprimir(`<h1>Hoja de control de stock${frec ? ' · ' + (frec === 'DIARIO' ? 'diario' : 'semanal') : ''}</h1><div class="sub">Fecha: ____ / ____ / ______ · Contó: ____________________ · Impreso ${new Date().toLocaleString('es-PE')}</div>
-      <table class="blanco"><tr><th>Código</th><th>Producto</th><th>Ubicaciones</th><th>Unid.</th><th class="n">Sistema</th><th class="n">Mín.</th><th style="width:12%">Físico</th><th style="width:10%">Dif.</th><th style="width:20%">Observación</th></tr>
-      ${l.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td>${Object.keys(x.ubs).map(u => esc(u) + ': ' + fmtN(x.ubs[u])).join(', ')}</td><td>${esc(x.u)}</td><td class="n">${fmtN(x.total)}</td><td class="n">${x.min ? fmtN(x.min) : ''}</td><td></td><td></td><td></td></tr>`).join('')}</table>
-      <div class="firma"><div>Contó</div><div>Revisó</div></div>`);
-  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
-}
 const LIB_XLSX = [WEB + 'cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', WEB + 'cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
 const LIB_ZIP = [WEB + 'cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', WEB + 'cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 /* v2.19: descarga directa en Excel (.xlsx) desde el navegador; si no carga la librería, se pasa a la hoja REPORTE como antes */
@@ -1810,17 +1792,27 @@ function encajarA4(html){
   const disp = 273 * 96 / 25.4 - 12, z = Math.min(1, disp / Math.max(1, h));
   imprimir(A4_CSS + `<div style="zoom:${z.toFixed(3)}">${html}</div>`);
 }
-async function inventarioA4(){
+/* v2.23: un solo botón de inventario con dos opciones */
+let INV_MODO = 'R';
+function modoInventario(m){
+  INV_MODO = m; $('invR').classList.toggle('on', m === 'R'); $('invC').classList.toggle('on', m === 'C');
+  $('icFiltro').classList.toggle('oculto', m === 'R'); if (m === 'C') opcionesInventario();
+  $('invAyuda').textContent = m === 'R' ? 'Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.'
+    : 'Producto por producto, agrupado por ubicación. Con “Todo el inventario” salen al final los prestados y las máquinas.';
+}
+function sacarInventario(excel){ return INV_MODO === 'C' ? inventarioCompleto(excel) : inventarioA4(excel); }
+async function inventarioA4(excel){
   try {
     toast('Preparando inventario…');
     const r = await api('inventarioResumen');
+    if (excel) return exportar('Inventario resumido', ['Almacén', 'Familia', 'Productos', 'Valor sin IGV'], [].concat(...r.map(a => a.familias.map(f => [a.a, f.f, f.productos, f.valor]))), 'Inventario resumido');
     const corto = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
-    const totP = r.reduce((s, a) => s + a.productos, 0), totV = r.reduce((s, a) => s + a.valor, 0);
+    const den = r.filter(a => !a.fuera), fue = r.filter(a => a.fuera), suma = (l, k) => l.reduce((s, a) => s + a[k], 0);
     encajarA4(`<div class="a4"><h1>Inventario Surface · resumen por almacén</h1><div class="sub">${new Date().toLocaleString('es-PE')} · ${esc(S.u)} · valores sin IGV</div>
       <div class="grid">${r.map(a => `<div class="alm"><h2>${esc(a.a)} · ${a.productos} productos · ${money(a.valor)}</h2>
         <table><tr><th>Familia</th><th class="n">Prod.</th><th class="n">Valor</th></tr>${a.familias.map(f => `<tr><td>${esc(f.f)}</td><td class="n">${f.productos}</td><td class="n">${money(f.valor)}</td></tr>`).join('')}</table>
         <table><tr><th>Principales</th><th class="n">Cant.</th></tr>${a.top.map(i => `<tr><td>${esc(corto(i.d, 52))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td></tr>`).join('')}</table></div>`).join('')}</div>
-      <div class="tot">Total: ${totP} productos con stock · ${money(totV)} sin IGV</div></div>`);
+      <div class="tot">En almacenes: ${suma(den, 'productos')} productos · ${money(suma(den, 'valor'))}${fue.length ? ` · Prestado: ${suma(fue, 'productos')} productos · ${money(suma(fue, 'valor'))} · Total ${money(suma(r, 'valor'))}` : ''} · sin IGV</div></div>`);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 async function verCargos(){
@@ -1874,7 +1866,7 @@ async function verConsumoMensual(){
       <h3 style="margin-top:10px">Top 15 por cantidad</h3>
       <div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Prom. / mes</th></tr>
         ${r.topCant.map(x => `<tr style="cursor:pointer" data-c="${esc(x.c)}" onclick="detConsumo('prod', this.dataset.c)"><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)} ${esc(x.u)}</td></tr>`).join('')}</table></div>
-      <div class="ayuda">Consumo = salidas y lo prestado que se gastó, menos lo que volvió de proyectos. Los meses sin datos al inicio no cuentan para el promedio.</div>
+      <div class="ayuda">Consumo = salidas y lo prestado que se gastó, menos lo que volvió de proyectos. No incluye Ecomedic ni herramientas o ropa entregadas. Los meses sin datos al inicio no cuentan para el promedio.</div>
       <div class="acciones"><button class="btn sm" onclick="exportarConsumoMensual()">⬇️ Descargar Excel</button></div>`;
   } catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
 }
@@ -1938,15 +1930,22 @@ async function inventarioCompleto(excel){
     toast('Preparando inventario…');
     const r = await api('stockPorUbicacion', f);
     const tit = 'Inventario ' + (f === '*' ? 'completo' : f);
-    if (excel) return exportar(tit, ['Ubicación', 'Código', 'Producto', 'Familia', 'Estado', 'Cantidad', 'Unidad', 'Costo unit. sin IGV', 'Valor sin IGV'],
-      r.items.map(i => [i.ub, i.c, i.d, i.fam, EST[i.e] || i.e, i.q, i.u, i.cp, i.v]), tit);
+    if (excel) return exportar(tit, ['Ubicación', 'Código', 'Producto', 'Familia', 'Estado', 'Cantidad', 'Unidad', 'Costo unit. sin IGV', 'Valor sin IGV', 'Responsable / proyecto'],
+      r.items.map(i => [i.ub, i.c, i.d, i.fam, EST[i.e] || i.e, i.q, i.u, i.cp, i.v, ''])
+        .concat((r.fuera || []).map(i => ['Prestado (fuera)', i.c, i.d, i.fam, 'Prestado desde ' + i.f, i.q, i.u, i.cp, i.v, [i.resp, i.pry].filter(Boolean).join(' · ')]))
+        .concat((r.maq || []).map(m => [m.ub || 'sin zona', m.c, m.n + (m.mar ? ' · ' + m.mar : '') + (m.mod ? ' ' + m.mod : '') + (m.ser ? ' · ' + m.ser : ''), 'Máquina / vehículo · ' + (m.tipo || ''), EST_MAQ[m.est] || m.est, 1, 'UND', '', '', m.cu ? 'Compra US$ ' + m.cu : ''])), tit);
     const g = {}; r.items.forEach(i => (g[i.ub] = g[i.ub] || []).push(i));
     const nom = c => { const u = S.ubicaciones.find(x => x.c === c); return u ? c + ' · ' + u.a + ' · ' + u.d : c; };
     imprimir(IC_CSS + `<div class="ic"><h1>${esc(tit)}</h1><div class="sub">${new Date().toLocaleString('es-PE')} · ${esc(S.u)} · ${new Set(r.items.map(i => i.c)).size} productos · ${money(r.valor)} sin IGV</div>
       <table><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:13mm"><col style="width:17mm"><col style="width:15mm"><col style="width:17mm"></colgroup>
       <thead><tr><th>Código</th><th>Producto</th><th>Familia</th><th>Estado</th><th class="n">Cantidad</th><th class="n">Costo</th><th class="n">Valor</th></tr></thead>
       <tbody>${Object.keys(g).map(ub => `<tr class="g"><td colspan="7">📍 ${esc(nom(ub))} · ${g[ub].length} ítems · ${money(g[ub].reduce((s, i) => s + i.v, 0))}</td></tr>` +
-        g[ub].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.fam)}</td><td>${esc(i.e === 'DISPONIBLE' ? '' : (EST[i.e] || i.e))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}</tbody></table></div>`);
+        g[ub].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.fam)}</td><td>${esc(i.e === 'DISPONIBLE' ? '' : (EST[i.e] || i.e))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}
+      ${(r.fuera || []).length ? `<tr class="g"><td colspan="7">📤 Prestado / en uso fuera del almacén · ${r.fuera.length} ítems · ${money(r.valorFuera)}</td></tr>` +
+        r.fuera.map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td colspan="2">${esc([i.resp, i.pry, 'desde ' + i.f].filter(Boolean).join(' · '))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('') : ''}
+      ${(r.maq || []).length ? `<tr class="g"><td colspan="7">⚙️ Máquinas y vehículos · ${r.maq.length} (valor en Maquinarias, en US$)</td></tr>` +
+        r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}${m.mar || m.mod ? ' · ' + esc([m.mar, m.mod].filter(Boolean).join(' ')) : ''}${m.ser ? ' · ' + esc(m.ser) : ''}</td><td>${esc(m.tipo)}</td><td>${esc(m.ub || 'sin zona')}</td><td colspan="2">${esc((EST_MAQ[m.est] || m.est).replace(/^\S+\s/, ''))}</td><td class="n">${m.cu ? 'US$ ' + fmtN(m.cu) : '—'}</td></tr>`).join('') : ''}</tbody></table>
+      ${f === '*' ? `<div class="sub" style="margin-top:6px">Total en almacenes ${money(r.valor)} · prestado ${money(r.valorFuera || 0)} · sin IGV. Las máquinas y vehículos se valorizan aparte en Maquinarias.</div>` : ''}</div>`);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 function opcionesInventario(){
@@ -2292,20 +2291,25 @@ function imprimirFichaMaquina(){
 function rangoC(){ const h = new Date(); $('cDesde').value = hoyISO(new Date(h.getFullYear(), h.getMonth(), 1)); $('cHasta').value = hoyISO(h); }
 async function generarConsumoArea(){
   const out = $('cResultado'); out.innerHTML = '<div class="card ayuda">Calculando…</div>';
-  try {
-    const r = await api('consumoArea', $('cDesde').value, $('cHasta').value); S.ultimoConsumo = r;
+  const pintar = r => {
+    S.ultimoConsumo = r;
     const max = Math.max(1, r.proyectos.valor, ...r.areas.map(a => a.valor));
     const barra = (v, color) => `<div style="height:6px;border-radius:3px;background:${color};width:${Math.max(2, v / max * 100)}%;margin-top:4px"></div>`;
     out.innerHTML = `<div class="card" style="border-color:var(--acc2)"><div class="meta">${esc(r.desde)} al ${esc(r.hasta)}</div>
       <h3 style="font-size:17px;margin:2px 0 10px">Total consumido: ${money(r.total)}</h3>
+      ${r.herr || r.ext ? `<div class="meta" style="margin-bottom:8px">Aparte (no suma): ${[r.herr ? '🔧 herramientas y ropa entregadas ' + money(r.herr) : '', r.ext ? '🏥 enviado a Ecomedic ' + money(r.ext) : ''].filter(Boolean).join(' · ')}</div>` : ''}
       <div class="item"><div style="display:flex;justify-content:space-between"><b>📁 Proyectos</b><span>${money(r.proyectos.valor)}</span></div><div class="meta">${r.proyectos.n} salidas · detalle en la sección Proyectos</div>${barra(r.proyectos.valor, 'var(--tq)')}</div>
-      ${r.areas.map((a, i) => `<div class="item"><div style="display:flex;justify-content:space-between;cursor:pointer" onclick="$('ca${i}').classList.toggle('oculto')"><b>🏢 ${esc(a.area)}</b><span>${money(a.valor)} ▾</span></div>
-        <div class="meta">${a.n} salidas</div>${barra(a.valor, 'var(--acc2)')}
+      ${r.areas.map((a, i) => `<div class="item"><div style="display:flex;justify-content:space-between;cursor:pointer" onclick="$('ca${i}').classList.toggle('oculto')"><b>${a.ext ? '🏥' : '🏢'} ${esc(a.area)}</b><span>${money(a.valor)} ▾</span></div>
+        <div class="meta">${a.n} salidas${a.ext ? ' · no suma al total' : ''}${a.herr ? ' · herramientas y ropa aparte: ' + money(a.herr) : ''}</div>${barra(a.valor, 'var(--acc2)')}
         <div id="ca${i}" class="oculto"><table style="margin-top:6px"><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Costo</th></tr>
-        ${a.items.map(x => `<tr><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}</table></div></div>`).join('')
+        ${a.items.map(x => `<tr><td>${x.h ? '🔧 ' : ''}${esc(x.d)}<br><small class="meta">${esc(x.c)}${x.h ? ' · no es consumible' : ''}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}</table></div></div>`).join('')
         || '<div class="ayuda">No hubo consumo interno en este periodo.</div>'}
       <div class="ayuda">Toca un área para ver qué productos usó. Los costos salen del precio registrado en las entradas.</div>
       <div class="acciones"><button class="btn sm" onclick="imprimirConsumoArea()">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="exportarConsumoArea()">⬇️ Descargar Excel</button></div></div>`;
+  };
+  const rango = [$('cDesde').value, $('cHasta').value];
+  try { /* en la app pinta al instante lo último guardado y luego actualiza */
+    if (typeof apiRapida === 'function') await apiRapida('consumoArea', rango, pintar); else pintar(await api('consumoArea', ...rango));
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
 function imprimirConsumoArea(){
@@ -2313,15 +2317,15 @@ function imprimirConsumoArea(){
   imprimir(`<h1>Consumo por área</h1><div class="sub">Del ${esc(r.desde)} al ${esc(r.hasta)} · Impreso ${new Date().toLocaleString('es-PE')} por ${esc(S.u)}</div>
     <table><tr><th>Área</th><th class="n">Salidas</th><th class="n">Costo</th></tr>
     <tr><td>Proyectos</td><td class="n">${r.proyectos.n}</td><td class="n">${money(r.proyectos.valor)}</td></tr>
-    ${r.areas.map(a => `<tr><td>${esc(a.area)}</td><td class="n">${a.n}</td><td class="n">${money(a.valor)}</td></tr>`).join('')}
+    ${r.areas.map(a => `<tr><td>${esc(a.area)}${a.ext ? ' (no suma)' : ''}</td><td class="n">${a.n}</td><td class="n">${money(a.valor)}</td></tr>`).join('')}
     <tr><td><b>Total</b></td><td></td><td class="n"><b>${money(r.total)}</b></td></tr></table>
     ${r.areas.map(a => `<h1 style="font-size:14px;margin-top:14px">${esc(a.area)} · ${money(a.valor)}</h1><table><tr><th>Código</th><th>Producto</th><th class="n">Cantidad</th><th>Unidad</th><th class="n">Costo</th></tr>
-      ${a.items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td class="n">${fmtN(x.q)}</td><td>${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}</table>`).join('')}`);
+      ${a.items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}${x.h ? ' (herramienta / ropa: no suma)' : ''}</td><td class="n">${fmtN(x.q)}</td><td>${esc(x.u)}</td><td class="n">${money(x.val)}</td></tr>`).join('')}</table>`).join('')}`);
 }
 function exportarConsumoArea(){
   const r = S.ultimoConsumo, filas = [['Proyectos (total)', '', '', '', '', r.proyectos.valor]];
-  r.areas.forEach(a => a.items.forEach(x => filas.push([a.area, x.c, x.d, x.q, x.u, x.val])));
-  exportar(`Consumo por área · ${r.desde} al ${r.hasta}`, ['Área', 'Código', 'Producto', 'Cantidad', 'Unidad', 'Costo'], filas);
+  r.areas.forEach(a => a.items.forEach(x => filas.push([a.area, x.c, x.d, x.q, x.u, x.val, a.ext ? 'Ecomedic (no suma)' : x.h ? 'Herramienta / ropa (no suma)' : 'Consumible'])));
+  exportar(`Consumo por área · ${r.desde} al ${r.hasta}`, ['Área', 'Código', 'Producto', 'Cantidad', 'Unidad', 'Costo', 'Tipo'], filas);
 }
 
 /* ================= Escáner ================= */
