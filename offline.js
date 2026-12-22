@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.23';
+const APP_VER = '2.24';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
@@ -288,9 +288,15 @@ async function sincronizarCola(manual){
     else if (manual) toast(e.red ? '📴 Sin conexión. Se subirán solos cuando vuelva la señal.' : '⚠️ ' + esc(e.message), true);
   } finally { OFF.sinc = false; pintarChipSync(); }
 }
-async function refrescarSnap(avisar){
+/* v2.24: se manda la marca de lo que ya tenemos; si nada cambió, el servidor responde {igual} (casi nada de datos).
+ * Cada 10 min, o al tocar “Recargar datos”, se baja completo por si alguien editó el Sheet a mano. */
+async function refrescarSnap(avisar, completo){
   try {
-    const sn = await remoto('snapshot', [S.u, S.pin]);
+    const t0 = Date.now(), mio = OFF.snap && String(OFF.snap.usuario || '').toUpperCase() === String(S.u || '').toUpperCase();
+    const rev = !completo && !avisar && mio && t0 - (lsGet('tFull') || 0) < 6e5 ? (OFF.snap.rev || '') : '';
+    const sn = await remoto('snapshot', [S.u, S.pin, rev]);
+    if (sn.igual){ OFF.tSnap = Date.now(); lsSet('tSnap', OFF.tSnap); recalcLocal(); return OFF.snap; }
+    lsSet('tFull', t0);
     guardarSnap(sn); recalcLocal(); aplicarSnap(sn);
     if (avisar) toast('🔄 Datos actualizados.');
     return sn;
@@ -327,7 +333,7 @@ async function rutaApi(fn, args){
   }
   if (fn === 'guardarDetalle') return guardarDetalleLocal(args[0], args[1]);
   if (fn === 'iniciar'){
-    const sn = await refrescarSnap(false);
+    const sn = await refrescarSnap(false, true);
     if (sn) return sn;
     if (OFF.snap) return Object.assign({}, OFF.snap, {usuario: S.u});
     throw new Error('Sin conexión y sin datos guardados.');
@@ -365,7 +371,7 @@ async function apiRapida(fn, args, pintar){
 /* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
 const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',
   'crearMaquina', 'editarMaquina', 'crearPlan', 'editarPlan', 'abrirOrden', 'cerrarOrden', 'anularOrden', 'guardarFoto', 'guardarDetalle',
-  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios'];
+  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios', 'guardarCarta'];
 const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
   if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0 && !(S.operario && fn === 'registrar')) throw new Error(MSG_CONSULTA);
@@ -386,7 +392,7 @@ async function offEntrar(u, pin){
   try {
     const sn = await remoto('snapshot', [u, pin]);
     lsSet('h_' + sn.usuario.toUpperCase(), await hashPin(sn.usuario, pin));
-    guardarSnap(sn); OFF.cola = lsGet('cola') || []; recalcLocal(); armarDetalles(sn);
+    lsSet('tFull', Date.now()); guardarSnap(sn); OFF.cola = lsGet('cola') || []; recalcLocal(); armarDetalles(sn);
     setTimeout(() => bajarFotos(sn), 1500);
     return sn;
   } catch(e){
@@ -510,8 +516,8 @@ async function bajarFotos(sn){
   if (!faltan.length) return;
   OFF.bajandoFotos = true;
   try {
-    for (let i = 0; i < faltan.length; i += 15){
-      const lote = faltan.slice(i, i + 15);
+    for (let i = 0; i < faltan.length; i += 20){
+      const lote = faltan.slice(i, i + 20);
       const r = await remoto('fotos', [S.u, S.pin, lote], 60000);
       Object.keys(r).forEach(c => {
         const url = 'data:image/jpeg;base64,' + r[c];

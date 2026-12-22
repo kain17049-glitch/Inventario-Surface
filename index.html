@@ -204,6 +204,16 @@
   body.solo-consulta:not(.operario) nav button[data-v="vRegistrar"]{display:none!important}
   .chip-consulta{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(51,196,194,.15);color:var(--tq);margin-left:6px}
   details>summary::-webkit-details-marker{display:none}
+  .rapidos{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:12px}
+  .rapidos button{background:var(--card2);border:1px solid var(--line2);color:#fff;border-radius:14px;padding:10px 2px;font-size:11.5px;cursor:pointer;min-width:0}.rapidos button b{display:block;font-size:20px;margin-bottom:3px}
+  body.solo-consulta:not(.operario) .rapidos [data-r]{display:none}body.operario .rapidos [data-r="n"]{display:none}
+  body.solo-consulta .rapidos{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+  .repmenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px}
+  .repbtn{background:var(--card);border:1px solid var(--line2);color:#fff;border-radius:16px;padding:14px 12px;text-align:left;cursor:pointer}.repbtn b{font-size:24px;display:block;margin-bottom:6px}.repbtn span{display:block;font-weight:600;font-size:15px}.repbtn small{color:var(--muted);font-size:12px}
+  .cgp summary{cursor:pointer;list-style:none}.cgp summary::-webkit-details-marker{display:none}
+  #btnSalir{background:transparent;border:1px solid var(--line2);color:#fff;border-radius:99px;padding:6px 10px;font-size:13px;white-space:nowrap;cursor:pointer}
+  @media (max-width:520px){#btnSalir span{display:none}}
+  @media (min-width:1000px){main{max-width:940px}}
 </style>
 </head>
 <body>
@@ -246,6 +256,7 @@
   </div>
   <button id="chipSync" class="ok" onclick="abrirSync()" title="Sincronización">✓</button>
   <button id="chipUsuario" onclick="menuUsuario()">—</button>
+  <button id="btnSalir" onclick="pedirSalir()" title="Cerrar sesión" aria-label="Cerrar sesión">🚪 <span>Salir</span></button>
 </header>
 
 <main>
@@ -256,6 +267,13 @@
       <div class="kpi"><div class="v" id="kProd">–</div><div class="l">Productos</div></div>
       <div class="kpi"><div class="v" id="kHoy">–</div><div class="l">Movimientos hoy</div></div>
       <div class="kpi"><div class="v" id="kValor">–</div><div class="l">Valor en stock (sin IGV)</div><div class="s" id="kValorIgv"></div></div>
+    </div>
+    <div class="rapidos">
+      <button data-r="n" onclick="rapido('SALIDA')"><b>⬆️</b>Salida</button>
+      <button data-r="n" onclick="rapido('ENTRADA')"><b>⬇️</b>Entrada</button>
+      <button data-r="s" onclick="rapido('PRESTAMO')"><b>🤝</b>Prestar</button>
+      <button data-r="s" onclick="rapido('DEVOLUCION')"><b>↩️</b>Devolver</button>
+      <button onclick="irBuscar()"><b>🔎</b>Buscar</button>
     </div>
     <div id="iniBajo"></div>
     <div id="iniRecordatorios"></div>
@@ -435,8 +453,8 @@
     </div>
     <div class="card">
       <h3>👷 Cargo por responsable</h3>
-      <div class="ayuda" style="margin-top:0">Qué herramientas o equipos tiene a su cargo cada persona y en qué condición (Nuevo, Bueno, Regular, Malo, Para renovar). Sale de “Datos adicionales” (responsable y estado físico) y de los préstamos abiertos.</div>
-      <div class="acciones"><button class="btn sm pri" onclick="verCargos()">Ver responsables</button><button class="btn sm" onclick="formatoCargo()">📝 Formato en blanco</button></div>
+      <div class="ayuda" style="margin-top:0">Qué equipos tiene cada persona, qué se llevó prestado y su carta de compromiso firmada.</div>
+      <div class="acciones"><button class="btn sm" onclick="verCargos()">🔄 Actualizar</button><button class="btn sm" onclick="formatoCargo()">📝 Formato en blanco</button></div>
       <div id="rCargos"></div>
     </div>
     <div class="card">
@@ -448,6 +466,7 @@
     </div>
     <div class="card">
       <h3>🏷️ Etiquetas</h3>
+      <div class="ayuda" style="margin-top:0">Imprime stickers con código de barras para pegar en anaqueles o productos. Luego, al registrar o buscar, tocas 📷 y escaneas en vez de escribir.</div>
       <select id="eTipo"><option value="ubic">Ubicaciones (anaqueles y zonas)</option><option value="prod">Productos</option></select>
       <label for="eFiltro">Filtrar (opcional)</label>
       <input id="eFiltro" placeholder="Ej. A3 o HER">
@@ -638,6 +657,17 @@
   <div id="syLista" style="margin-top:10px"></div>
 </div></div>
 
+<!-- v2.24: carta de compromiso -->
+<div id="mCarta" class="modal oculto"><div class="caja">
+  <div class="cab"><h3 id="caNom" style="margin:0"></h3><button class="btn sm" onclick="cerrarModal('mCarta')">Cerrar</button></div>
+  <label for="caUrl">Enlace del documento *</label><input id="caUrl" type="url" placeholder="https://drive.google.com/…" autocomplete="off">
+  <div class="ayuda">Sube el PDF o escaneo a la carpeta de Drive de la empresa, copia su enlace y pégalo aquí. Déjalo compartido solo con quienes deben verlo: la app no cambia esos permisos.</div>
+  <label for="caFec">Fecha de firma (opcional)</label><input id="caFec" type="date">
+  <label for="caNota">Nota (opcional)</label><input id="caNota" placeholder="Ej. incluye laptop y mouse" maxlength="200">
+  <button class="btn pri big" onclick="guardarCartaUI(false)">Guardar carta</button>
+  <button id="caQuitar" class="btn peligro big" onclick="guardarCartaUI(true)">Quitar de la ficha</button>
+</div></div>
+
 <!-- Menú usuario -->
 <div id="mUser" class="modal oculto"><div class="caja">
   <div class="cab"><h3 id="muNombre" style="margin:0"></h3><button class="btn sm" onclick="cerrarModal('mUser')">Cerrar</button></div>
@@ -645,7 +675,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.23"></script>
+<script src="offline.js?v=2.24"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -752,6 +782,7 @@ function salir(){
 function menuUsuario(){ $('muNombre').textContent = '👤 ' + S.u; abrirModal('mUser'); }
 async function recargarDatos(){
   cerrarModal('mUser');
+  toast('🔄 Actualizando…');
   try { cargarDatos(await api('iniciar')); toast('Datos actualizados.'); } catch(e){ toast(esc(e.message), true); }
 }
 
@@ -796,6 +827,41 @@ function indexar(){
   });
 }
 
+/* ================= v2.24 · Comodidad ================= */
+/** Pinta al instante lo último guardado (en la app) y luego actualiza */
+async function rapida(fn, args, pintar){ if (typeof apiRapida === 'function') return apiRapida(fn, args, pintar); pintar(await api(fn, ...args)); }
+/** Accesos rápidos de Inicio */
+function rapido(k){ ir('vRegistrar'); setTipo(k); setTimeout(() => { try { $('codigo').focus(); } catch(e){} }, 60); }
+function irBuscar(){ ir('vConsultar'); setTimeout(() => { try { $('qCodigo').focus(); } catch(e){} }, 60); }
+/** Cerrar sesión: dos toques para no salir por error */
+let tSalir = 0;
+function pedirSalir(){
+  if (Date.now() - tSalir < 4000){ tSalir = 0; salir(); return; }
+  tSalir = Date.now(); toast('🚪 Toca “Salir” otra vez para cerrar la sesión de ' + esc(S.u) + '.');
+}
+/** Reportes: primero un menú; al tocar uno se abre solo ese */
+function armarReportes(){
+  const v = $('vReportes'); if (!v || v.dataset.ok) return; v.dataset.ok = '1';
+  const gs = []; let g = null;
+  [...v.children].forEach(x => { if (x.tagName === 'H2') return; if (x.classList.contains('card')) gs.push(g = {el: [], id: x.id}); if (g) g.el.push(x); });
+  const DES = {'Inventario': 'Imprimir o bajar en Excel', 'Consumo por área': 'Qué gastó cada área', 'Bajas': 'Merma, pérdida, robo', 'Cargo por responsable': 'Equipos y carta de cada persona', 'Consumo mensual': 'Cuánto se gasta al mes', 'Etiquetas': 'Códigos de barras para pegar'};
+  const menu = document.createElement('div'); menu.id = 'repMenu'; menu.className = 'repmenu';
+  gs.forEach((x, i) => {
+    const w = document.createElement('div'); w.className = 'repsec oculto'; w.dataset.i = i; v.insertBefore(w, x.el[0]); x.el.forEach(e => w.appendChild(e));
+    if (x.id === 'kCard') return;
+    const t = x.el[0].querySelector('h3').textContent.trim(), m = t.match(/^(\S+)\s+(.*)$/), b = document.createElement('button');
+    b.className = 'repbtn'; b.innerHTML = `<b>${m[1]}</b><span>${esc(m[2])}</span><small>${esc(DES[m[2]] || '')}</small>`; b.onclick = () => abrirReporte(i); menu.appendChild(b);
+  });
+  const vol = document.createElement('button'); vol.id = 'repVolver'; vol.className = 'btn sm oculto'; vol.style.marginBottom = '10px'; vol.textContent = '← Todos los reportes'; vol.onclick = () => abrirReporte(-1);
+  v.insertBefore(menu, v.querySelector('.repsec')); v.insertBefore(vol, menu);
+}
+function abrirReporte(i){
+  armarReportes();
+  document.querySelectorAll('#vReportes .repsec').forEach(s => s.classList.toggle('oculto', +s.dataset.i !== i));
+  $('repMenu').classList.toggle('oculto', i >= 0); $('repVolver').classList.toggle('oculto', i < 0); window.scrollTo(0, 0);
+  const s = document.querySelector(`#vReportes .repsec[data-i="${i}"]`); if (s && s.querySelector('#rCargos')) verCargos();
+}
+
 /* ================= Navegación ================= */
 /* v2.9: rol del usuario (EDITOR o CONSULTA), viene del servidor en iniciar / snapshot */
 function aplicarRol(r){
@@ -811,6 +877,7 @@ function ir(b){
   if (b.dataset.v === 'vInicio') cargarInicio();
   if (b.dataset.v === 'vProyectos') cargarProyectos();
   if (b.dataset.v === 'vMaquinas') cargarMaquinas();
+  if (b.dataset.v === 'vReportes') abrirReporte(-1);
   window.scrollTo(0, 0);
 }
 
@@ -1699,7 +1766,7 @@ function rangoK(n){
   if (n === 'mes') d = new Date(h.getFullYear(), h.getMonth(), 1); else d.setDate(h.getDate() - n);
   $('kDesde').value = hoyISO(d); $('kHasta').value = hoyISO(h);
 }
-function kardexDe(c){ ir('vReportes'); $('kCard').classList.remove('oculto'); $('kCodigo').value = c; generarKardex(); }
+function kardexDe(c){ ir('vReportes'); $('kCard').classList.remove('oculto'); abrirReporte(+$('kCard').closest('.repsec').dataset.i); $('kCodigo').value = c; generarKardex(); }
 async function generarKardex(){
   let c = $('kCodigo').value.trim();
   if (!S.porCodigo[c.toUpperCase()]){ const l = buscarLocal(c); if (l.length === 1) c = l[0].c; else { pintarSugerencias($('kSug'), l, p => { $('kCodigo').value = p.c; generarKardex(); }); if (!l.length) toast('Elige un producto.', true); return; } }
@@ -1817,7 +1884,7 @@ async function inventarioA4(excel){
 }
 async function verCargos(){
   const box = $('rCargos'); box.innerHTML = '<div class="ayuda">Cargando…</div>';
-  try { S.cargos = await api('cargosResponsables'); if (!S.cargos.length){ box.innerHTML = '<div class="ayuda">Nadie tiene herramientas asignadas todavía. Asígnalas en Consultar → producto → 📋 Datos adicionales (Responsable y Estado físico).</div>'; return; } pintarCargos(); }
+  try { await rapida('cargosResponsables', [], d => { S.cargos = d; if (!S.cargos.length){ box.innerHTML = '<div class="ayuda">Nadie tiene herramientas asignadas todavía. Asígnalas en Consultar → producto → 📋 Datos adicionales (Responsable y Estado físico).</div>'; return; } pintarCargos(); }); }
   catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
 }
 function htmlActaCargo(resp, items, vacias){
@@ -1847,8 +1914,8 @@ function svgConsumo(r){
 }
 async function verConsumoMensual(){
   const box = $('rConsumo'); box.innerHTML = '<div class="ayuda">Calculando…</div>';
-  try {
-    const r = S.consumoM = await api('consumoMensual', +$('cmMeses').value);
+  const pintar = r => {
+    S.consumoM = r;
     if (!r.meses.length){ box.innerHTML = '<div class="ayuda">No hay consumo registrado en ese periodo.</div>'; return; }
     const ult = r.meses[r.meses.length - 1], prom = r.totalPeriodo / r.meses.length;
     box.innerHTML = `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin:8px 0">
@@ -1868,6 +1935,8 @@ async function verConsumoMensual(){
         ${r.topCant.map(x => `<tr style="cursor:pointer" data-c="${esc(x.c)}" onclick="detConsumo('prod', this.dataset.c)"><td>${esc(x.d)}<br><small class="meta">${esc(x.c)}</small></td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td class="n">${fmtN(x.prom)} ${esc(x.u)}</td></tr>`).join('')}</table></div>
       <div class="ayuda">Consumo = salidas y lo prestado que se gastó, menos lo que volvió de proyectos. No incluye Ecomedic ni herramientas o ropa entregadas. Los meses sin datos al inicio no cuentan para el promedio.</div>
       <div class="acciones"><button class="btn sm" onclick="exportarConsumoMensual()">⬇️ Descargar Excel</button></div>`;
+  };
+  try { await rapida('consumoMensual', [+$('cmMeses').value], pintar);
   } catch(e){ box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
 }
 function exportarConsumoMensual(){
@@ -1953,43 +2022,49 @@ function opcionesInventario(){
   const alms = [...new Set(S.ubicaciones.map(u => u.a))];
   s.innerHTML = '<option value="*">Todo el inventario</option>' + alms.map(a => `<optgroup label="${esc(a)}"><option value="${esc(a)}">Todo ${esc(a)}</option>${S.ubicaciones.filter(u => u.a === a).map(u => `<option value="${esc(u.c)}">${esc(u.c)} · ${esc(u.d)}</option>`).join('')}</optgroup>`).join('');
 }
-/* v2.22: responsables por área, con filtro por zona */
-const AREAS_RESP = () => [...new Set((S.areas || []).concat(['Taller', 'Área gráfica', 'Oficinas', 'Ventas', 'Obra / externo']))];
 function pintarCargos(){
-  const box = $('rCargos'); const all = S.cargos || [];
-  const fa = S.cgArea || '*', fz = S.cgZona || '*';
-  const zonas = [...new Set(all.flatMap(g => g.items.flatMap(x => String(x.ub || '').split(', ').filter(Boolean))))].sort();
-  const areas = [...new Set(all.map(g => g.area || 'Sin área'))].sort((a, b) => (a === 'Sin área') - (b === 'Sin área') || a.localeCompare(b));
-  const gr = all.map((g, i) => ({g, i, items: g.items.filter(x => fz === '*' || String(x.ub || '').split(', ').indexOf(fz) >= 0)}))
-    .filter(x => x.items.length && (fa === '*' || (x.g.area || 'Sin área') === fa));
-  const porArea = {}; gr.forEach(x => (porArea[x.g.area || 'Sin área'] = porArea[x.g.area || 'Sin área'] || []).push(x));
-  const chip = (v, t, on, fn) => `<button class="chip ${on ? 'on' : ''}" data-v="${esc(v)}" onclick="${fn}(this.dataset.v)">${esc(t)}</button>`;
-  box.innerHTML = `<div class="chips" style="margin:8px 0">${chip('*', 'Todas las áreas', fa === '*', 'cgFiltrarArea')}${areas.map(a => chip(a, a, fa === a, 'cgFiltrarArea')).join('')}</div>
-    <div class="fila"><select onchange="cgFiltrarZona(this.value)"><option value="*">Todas las zonas</option>${zonas.map(z => `<option ${z === fz ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+  /* v2.24: una lista simple por persona, con buscador y su carta de compromiso */
+  const box = $('rCargos'), all = S.cargos || [], ve = all.some(g => g.veCarta), sin = all.filter(g => g.resp[0] !== '(' && !g.carta).length;
+  box.innerHTML = `<div class="fila" style="margin-top:8px"><input id="cgBus" placeholder="Buscar persona o equipo" autocomplete="off" oninput="filtrarCargos()" value="${esc(S.cgBus || '')}">
       <button class="btn sm" onclick="imprimirCargosLista()">🖨️ Lista completa</button></div>
-    ${Object.keys(porArea).sort((a, b) => (a === 'Sin área') - (b === 'Sin área') || a.localeCompare(b)).map(a => `<h3 style="margin-top:12px">🏢 ${esc(a)}</h3>` + porArea[a].map(({g, i, items}) => {
-      const cnt = {}; items.forEach(x => { const k = x.ef || 'Sin dato'; cnt[k] = (cnt[k] || 0) + 1; });
-      return `<div class="item"><div class="top"><span><b>${esc(g.resp)}</b></span><span>${items.length} ítems</span></div>
-        <div class="meta">${Object.keys(cnt).map(k => esc(k) + ': ' + cnt[k]).join(' · ')}</div>
-        ${S.soloConsulta ? '' : `<div class="fila" style="margin-top:4px"><select data-r="${esc(g.resp)}" onchange="cambiarAreaResp(this.dataset.r, this.value)"><option value="">Área: sin asignar</option>${AREAS_RESP().map(x => `<option ${x === g.area ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`}
-        <details><summary class="meta" style="cursor:pointer">Ver detalle</summary>${items.map(x => `<div class="meta">• ${esc(x.d)} <small>(${esc(x.c)})</small> · ${fmtN(x.q)} ${esc(x.u)} · ${esc(x.ub || '')} · ${esc(x.ef || 'sin condición')} · ${esc(x.tipo)}${x.f ? ' desde ' + esc(x.f) : ''}${x.pry ? ' · ' + esc(x.pry) : ''}</div>`).join('')}</details>
-        <div class="acciones"><button class="btn sm" data-i="${i}" onclick="imprimirCargo(+this.dataset.i)">🖨️ Acta de cargo</button></div></div>`;
-    }).join('')).join('') || '<div class="ayuda">No hay nada con ese filtro.</div>'}`;
-  S.cgVista = porArea;
+    ${ve && sin ? `<div class="meta" style="margin-top:8px">📄 ${sin} persona(s) sin carta registrada</div>` : ''}<div id="cgLista"></div>`;
+  filtrarCargos();
 }
-function cgFiltrarArea(v){ S.cgArea = v; pintarCargos(); }
-function cgFiltrarZona(v){ S.cgZona = v; pintarCargos(); }
-async function cambiarAreaResp(n, a){
-  try { await api('guardarAreaResponsable', n, a); const g = S.cargos.find(x => x.resp === n); if (g) g.area = a; toast('✅ ' + esc(n) + ' → ' + esc(a || 'sin área')); pintarCargos(); }
-  catch(e){ toast('⚠️ ' + esc(e.message), true); }
+function filtrarCargos(){
+  const all = S.cargos || []; S.cgBus = $('cgBus').value; const f = norm(S.cgBus);
+  const l = all.map((g, i) => ({g, i})).filter(({g}) => !f || norm(g.resp + ' ' + g.items.map(x => x.c + ' ' + x.d).join(' ')).indexOf(f) >= 0);
+  S.cgVista = l;
+  $('cgLista').innerHTML = l.map(({g, i}) => {
+    const pre = g.items.filter(x => x.tipo === 'Préstamo').length, mal = g.items.filter(x => /malo|renovar/i.test(x.ef || '')).length, per = g.resp[0] !== '(';
+    return `<details class="item cgp"><summary><div style="display:flex;justify-content:space-between;gap:8px"><b>👤 ${esc(g.resp)}</b><span class="meta">${g.items.length} equipo${g.items.length === 1 ? '' : 's'} ▾</span></div>
+        <div class="meta">${[pre ? '🤝 ' + pre + ' prestado' + (pre === 1 ? '' : 's') : '', mal ? '⚠️ ' + mal + ' en mal estado' : '', per && g.veCarta ? (g.carta ? '📄 Carta firmada' + (g.carta.f ? ' el ' + esc(g.carta.f.split('-').reverse().join('/')) : '') : 'Sin carta') : ''].filter(Boolean).join(' · ')}</div></summary>
+      ${g.items.map(x => `<div style="padding:7px 0;border-top:1px solid var(--line)">${esc(x.d)}<div class="meta">${esc(x.c)} · ${fmtN(x.q)} ${esc(x.u)}${x.ub ? ' · 📍 ' + esc(x.ub) : ''}${x.ef ? ' · ' + esc(x.ef) : ''}${x.tipo === 'Préstamo' ? ' · 🤝 prestado desde ' + esc(x.f) : ''}${x.pry ? ' · ' + esc(x.pry) : ''}</div></div>`).join('') || '<div class="meta">Sin equipos asignados por ahora.</div>'}
+      ${g.carta && g.carta.nota ? `<div class="meta">📝 ${esc(g.carta.nota)}</div>` : ''}
+      <div class="acciones">${g.carta ? `<button class="btn sm pri" onclick="verCarta(${i})">📄 Ver carta</button>` : ''}${per && g.veCarta ? `<button class="btn sm" onclick="editarCarta(${i})">${g.carta ? '✏️ Cambiar carta' : '📎 Agregar carta'}</button>` : ''}
+        ${g.items.length ? `<button class="btn sm" onclick="imprimirCargo(${i})">🖨️ Acta para firmar</button>` : ''}</div></details>`;
+  }).join('') || '<div class="ayuda">No hay nada con esa búsqueda.</div>';
+}
+function verCarta(i){ const c = (S.cargos[i] || {}).carta; if (c && /^https:/i.test(c.url)) window.open(c.url, '_blank', 'noopener'); }
+let CARTA_I = -1;
+function editarCarta(i){
+  CARTA_I = i; const g = S.cargos[i], c = g.carta || {};
+  $('caNom').textContent = '📄 Carta de ' + g.resp; $('caUrl').value = c.url || ''; $('caFec').value = c.f || ''; $('caNota').value = c.nota || '';
+  $('caQuitar').classList.toggle('oculto', !g.carta); abrirModal('mCarta');
+}
+async function guardarCartaUI(quitar){
+  const g = S.cargos[CARTA_I]; if (!g) return;
+  if (!quitar && !$('caUrl').value.trim()){ toast('Pega el enlace del documento.', true); return; }
+  try {
+    const r = await api('guardarCarta', g.resp, quitar ? {url: ''} : {url: $('caUrl').value.trim(), f: $('caFec').value, nota: $('caNota').value.trim()});
+    g.carta = r.carta; cerrarModal('mCarta'); toast(quitar ? 'Carta quitada de la ficha.' : '✅ Carta guardada.'); pintarCargos();
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 function imprimirCargosLista(){
-  const pa = S.cgVista || {};
-  imprimir(IC_CSS + `<div class="ic"><h1>Herramientas y equipos por responsable</h1><div class="sub">${new Date().toLocaleString('es-PE')}${S.cgArea && S.cgArea !== '*' ? ' · Área: ' + esc(S.cgArea) : ''}${S.cgZona && S.cgZona !== '*' ? ' · Zona: ' + esc(S.cgZona) : ''}</div>
+  imprimir(IC_CSS + `<div class="ic"><h1>Herramientas y equipos por responsable</h1><div class="sub">${new Date().toLocaleString('es-PE')}</div>
     <table><colgroup><col style="width:15mm"><col><col style="width:16mm"><col style="width:16mm"><col style="width:17mm"><col style="width:22mm"></colgroup>
     <thead><tr><th>Código</th><th>Herramienta / equipo</th><th class="n">Cant.</th><th>Ubicación</th><th>Condición</th><th>Tipo</th></tr></thead><tbody>
-    ${Object.keys(pa).sort().map(a => `<tr class="g"><td colspan="6">🏢 ${esc(a)}</td></tr>` + pa[a].map(({g, items}) => `<tr class="g"><td colspan="6" style="background:#fafafa!important">👤 ${esc(g.resp)} · ${items.length} ítems</td></tr>` +
-      items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td>${esc(x.ub || '')}</td><td>${esc(x.ef || '—')}</td><td>${esc(x.tipo)}${x.f ? ' ' + esc(x.f) : ''}</td></tr>`).join('')).join('')).join('')}
+    ${(S.cgVista || []).map(({g}) => `<tr class="g"><td colspan="6">👤 ${esc(g.resp)} · ${g.items.length} ítems${g.veCarta && g.resp[0] !== '(' ? (g.carta ? ' · carta firmada' : ' · sin carta') : ''}</td></tr>` +
+      g.items.map(x => `<tr><td>${esc(x.c)}</td><td>${esc(x.d)}</td><td class="n">${fmtN(x.q)} ${esc(x.u)}</td><td>${esc(x.ub || '')}</td><td>${esc(x.ef || '—')}</td><td>${esc(x.tipo)}${x.f ? ' ' + esc(x.f) : ''}</td></tr>`).join('')).join('')}
     </tbody></table></div>`);
 }
 function imprimir(html){ $('print').innerHTML = html; setTimeout(() => window.print(), 150); }
