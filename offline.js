@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.24';
+const APP_VER = '2.25';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'listaOC', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
@@ -338,6 +338,9 @@ async function rutaApi(fn, args){
     if (OFF.snap) return Object.assign({}, OFF.snap, {usuario: S.u});
     throw new Error('Sin conexión y sin datos guardados.');
   }
+  if (fn === 'subirArchivo' || fn === 'verArchivo'){   /* v2.25: pesan más: se espera hasta 3 min y no se guardan en el celular */
+    try { return await remoto(fn, [S.u, S.pin].concat(args), 180000); } catch(e){ if (e.red) throw new Error('No se pudo pasar el archivo: revisa tu conexión e intenta de nuevo.'); throw e; }
+  }
   if (LECTURAS.indexOf(fn) >= 0){
     const k = 'c_' + fn + '|' + JSON.stringify(args).slice(0, 200);
     try { const d = await remoto(fn, [S.u, S.pin].concat(args)); lsSet(k, {t: Date.now(), d: d}); return d; }
@@ -371,7 +374,7 @@ async function apiRapida(fn, args, pintar){
 /* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
 const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',
   'crearMaquina', 'editarMaquina', 'crearPlan', 'editarPlan', 'abrirOrden', 'cerrarOrden', 'anularOrden', 'guardarFoto', 'guardarDetalle',
-  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios', 'guardarCarta'];
+  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios', 'guardarCarta', 'guardarCargo', 'subirArchivo', 'guardarOC', 'anularOC'];
 const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
   if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0 && !(S.operario && fn === 'registrar')) throw new Error(MSG_CONSULTA);

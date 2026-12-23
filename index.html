@@ -214,6 +214,11 @@
   #btnSalir{background:transparent;border:1px solid var(--line2);color:#fff;border-radius:99px;padding:6px 10px;font-size:13px;white-space:nowrap;cursor:pointer}
   @media (max-width:520px){#btnSalir span{display:none}}
   @media (min-width:1000px){main{max-width:940px}}
+  .pct{font-weight:700;white-space:nowrap;font-size:12.5px}.pct.sube{color:var(--warn)}.pct.baja{color:var(--ok)}.pct.igual{color:var(--muted)}
+  .kpis.cmk{grid-template-columns:repeat(3,minmax(0,1fr))}.cmk .kpi{padding:10px 8px}.cmk .kpi .v{font-size:15.5px}
+  .cmres{background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.45}
+  .cmsvg{width:100%;max-width:560px;display:block;margin:6px 0}.cmsvg g[onclick]{cursor:pointer}
+  #vrCuerpo iframe{width:100%;height:60vh;border:0;border-radius:12px;background:#fff}#vrCuerpo img{width:100%;border-radius:12px;background:#fff}
 </style>
 </head>
 <body>
@@ -458,6 +463,12 @@
       <div id="rCargos"></div>
     </div>
     <div class="card">
+      <h3>🧾 Órdenes de compra</h3>
+      <div class="ayuda" style="margin-top:0">Archivador de OC: número, proveedor, monto y su PDF. No suma al costo del proyecto; para eso registra la compra en Proyectos.</div>
+      <div class="fila"><input id="ocBus" placeholder="Buscar n.º, proveedor o proyecto" autocomplete="off" oninput="pintarOC()"><button class="btn pri" onclick="nuevaOC()">＋ Agregar</button></div>
+      <div id="rOC"></div>
+    </div>
+    <div class="card">
       <h3>📈 Consumo mensual</h3>
       <div class="ayuda" style="margin-top:0">Cuánto se consume cada mes, promedio por área (área gráfica, oficinas, taller, proyectos…) y los productos más consumidos.</div>
       <div class="fila"><select id="cmMeses"><option value="3">Últimos 3 meses</option><option value="6" selected>Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select>
@@ -559,7 +570,8 @@
     <div><label for="dtEf">Estado físico</label><select id="dtEf"><option value="">—</option><option>Nuevo</option><option>Bueno</option><option>Regular</option><option>Malo</option><option>Para renovar</option></select></div>
   </div>
   <label for="dtCol">Color / material</label><input id="dtCol" placeholder="Ej. Melamina blanca, patas de metal">
-  <label for="dtResp">Responsable</label><input id="dtResp" placeholder="Quién lo tiene a cargo">
+  <label for="dtResp">Responsable (general)</label><input id="dtResp" placeholder="Quién lo tiene a cargo">
+  <div id="dtLug"></div>
   <button class="btn pri big" onclick="guardarDetUI()">Guardar</button>
 </div></div>
 <div id="mMaq" class="modal oculto"><div class="caja">
@@ -657,15 +669,37 @@
   <div id="syLista" style="margin-top:10px"></div>
 </div></div>
 
-<!-- v2.24: carta de compromiso -->
+<!-- v2.24: carta de compromiso (v2.25: enlace o archivo) -->
 <div id="mCarta" class="modal oculto"><div class="caja">
   <div class="cab"><h3 id="caNom" style="margin:0"></h3><button class="btn sm" onclick="cerrarModal('mCarta')">Cerrar</button></div>
-  <label for="caUrl">Enlace del documento *</label><input id="caUrl" type="url" placeholder="https://drive.google.com/…" autocomplete="off">
-  <div class="ayuda">Sube el PDF o escaneo a la carpeta de Drive de la empresa, copia su enlace y pégalo aquí. Déjalo compartido solo con quienes deben verlo: la app no cambia esos permisos.</div>
+  <div class="soloArch"><label for="caArch">Subir el PDF o una foto (máx. 6 MB)</label><input id="caArch" type="file" accept="application/pdf,image/*">
+    <div class="ayuda" id="caTiene"></div></div>
+  <label for="caUrl"><span class="soloArch">O pega el enlace</span><span class="sinArch">Enlace del documento *</span></label><input id="caUrl" type="url" placeholder="https://drive.google.com/…" autocomplete="off">
+  <div class="ayuda">La carta solo la ven usuarios con opciones completas. Si pegas un enlace de Drive, compártelo solo con quienes deben verlo.</div>
   <label for="caFec">Fecha de firma (opcional)</label><input id="caFec" type="date">
   <label for="caNota">Nota (opcional)</label><input id="caNota" placeholder="Ej. incluye laptop y mouse" maxlength="200">
-  <button class="btn pri big" onclick="guardarCartaUI(false)">Guardar carta</button>
+  <button id="caOk" class="btn pri big" onclick="guardarCartaUI(false)">Guardar carta</button>
   <button id="caQuitar" class="btn peligro big" onclick="guardarCartaUI(true)">Quitar de la ficha</button>
+</div></div>
+<!-- v2.25: orden de compra -->
+<div id="mOC" class="modal oculto"><div class="caja">
+  <div class="cab"><h3 id="ocTit" style="margin:0">Orden de compra</h3><button class="btn sm" onclick="cerrarModal('mOC')">Cerrar</button></div>
+  <div class="fila"><div><label for="ocNum">N.º de orden *</label><input id="ocNum" placeholder="Ej. OC-134" autocomplete="off" maxlength="40"></div>
+    <div><label for="ocFec">Fecha *</label><input id="ocFec" type="date"></div></div>
+  <label for="ocProv">Proveedor *</label><input id="ocProv" autocomplete="off" maxlength="120">
+  <label for="ocPry">Proyecto (opcional)</label><select id="ocPry"></select>
+  <div class="fila"><div><label for="ocMonto">Monto S/ (opcional)</label><input id="ocMonto" type="number" inputmode="decimal" step="any" min="0"></div>
+    <div><label for="ocIgv">¿Incluye IGV?</label><select id="ocIgv"><option value="SI">Sí, incluye</option><option value="NO">No incluye</option></select></div></div>
+  <div class="soloArch"><label for="ocArch">PDF o foto de la orden (máx. 6 MB)</label><input id="ocArch" type="file" accept="application/pdf,image/*"><div class="ayuda" id="ocTiene"></div></div>
+  <label for="ocUrl"><span class="soloArch">O pega el enlace</span><span class="sinArch">Enlace del documento *</span></label><input id="ocUrl" type="url" placeholder="https://drive.google.com/…" autocomplete="off">
+  <label for="ocNota">Nota (opcional)</label><input id="ocNota" maxlength="300">
+  <button id="ocOk" class="btn pri big" onclick="guardarOCUI()">Guardar orden</button>
+</div></div>
+<!-- v2.25: visor de archivos -->
+<div id="mVer" class="modal oculto"><div class="caja">
+  <div class="cab"><h3 id="vrTit" style="margin:0"></h3><button class="btn sm" onclick="cerrarVisor()">Cerrar</button></div>
+  <div id="vrCuerpo"></div>
+  <div class="acciones"><button class="btn sm pri" id="vrAbrir">↗️ Abrir en otra pestaña</button><button class="btn sm" id="vrBajar">⬇️ Descargar</button></div>
 </div></div>
 
 <!-- Menú usuario -->
@@ -675,7 +709,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.24"></script>
+<script src="offline.js?v=2.25"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -844,7 +878,7 @@ function armarReportes(){
   const v = $('vReportes'); if (!v || v.dataset.ok) return; v.dataset.ok = '1';
   const gs = []; let g = null;
   [...v.children].forEach(x => { if (x.tagName === 'H2') return; if (x.classList.contains('card')) gs.push(g = {el: [], id: x.id}); if (g) g.el.push(x); });
-  const DES = {'Inventario': 'Imprimir o bajar en Excel', 'Consumo por área': 'Qué gastó cada área', 'Bajas': 'Merma, pérdida, robo', 'Cargo por responsable': 'Equipos y carta de cada persona', 'Consumo mensual': 'Cuánto se gasta al mes', 'Etiquetas': 'Códigos de barras para pegar'};
+  const DES = {'Inventario': 'Imprimir o bajar en Excel', 'Consumo por área': 'Qué gastó cada área', 'Bajas': 'Merma, pérdida, robo', 'Cargo por responsable': 'Equipos y carta de cada persona', 'Consumo mensual': 'Sube o baja mes a mes', 'Órdenes de compra': 'Cada OC con su PDF', 'Etiquetas': 'Códigos de barras para pegar'};
   const menu = document.createElement('div'); menu.id = 'repMenu'; menu.className = 'repmenu';
   gs.forEach((x, i) => {
     const w = document.createElement('div'); w.className = 'repsec oculto'; w.dataset.i = i; v.insertBefore(w, x.el[0]); x.el.forEach(e => w.appendChild(e));
@@ -859,7 +893,7 @@ function abrirReporte(i){
   armarReportes();
   document.querySelectorAll('#vReportes .repsec').forEach(s => s.classList.toggle('oculto', +s.dataset.i !== i));
   $('repMenu').classList.toggle('oculto', i >= 0); $('repVolver').classList.toggle('oculto', i < 0); window.scrollTo(0, 0);
-  const s = document.querySelector(`#vReportes .repsec[data-i="${i}"]`); if (s && s.querySelector('#rCargos')) verCargos();
+  const s = document.querySelector(`#vReportes .repsec[data-i="${i}"]`); if (s && s.querySelector('#rCargos')) verCargos(); if (s && s.querySelector('#rOC')) verOC();
 }
 
 /* ================= Navegación ================= */
@@ -1101,11 +1135,24 @@ function abrirDet(c){
   S.dtCod = c; const d = detDe(c);
   $('dtTitulo').textContent = '📋 ' + c;
   $('dtMed').value = d.med || ''; $('dtPeso').value = d.peso || ''; $('dtCol').value = d.col || ''; $('dtEf').value = d.ef || ''; $('dtResp').value = d.resp || '';
+  const l = lugaresDe(c), cu = cargosDe(c);   /* v2.25: responsable distinto en cada lugar */
+  $('dtLug').innerHTML = l.length > 1 || Object.keys(cu).length ? `<label>Responsable por lugar (opcional)</label><div class="ayuda" style="margin-top:0">Solo si lo de un lugar lo tiene otra persona. Vacío = vale el general.</div>` +
+    l.map(x => `<div class="fila" style="align-items:center;margin-top:6px"><div class="meta" style="flex:0 0 42%">📍 ${esc(x.u)} · ${fmtN(x.q)}</div><input class="dtUb" data-u="${esc(x.u)}" value="${esc(cu[x.u] || '')}" placeholder="Ej. Ronald y Luis" maxlength="80"></div>`).join('') : '';
   abrirModal('mDet');
+}
+function cargosDe(c){ return ((OFF.snap && OFF.snap.cargosUb) || {})[c] || {}; }
+function lugaresDe(c){
+  const m = {}; Object.keys(OFF.ST).forEach(k => { const z = k.split('||'); if (z[0] === c && OFF.ST[k] > 1e-9) m[z[1]] = r3((m[z[1]] || 0) + OFF.ST[k]); });
+  Object.keys(cargosDe(c)).forEach(u => { if (!m[u]) m[u] = 0; });
+  return Object.keys(m).sort().map(u => ({u: u, q: m[u]}));
 }
 async function guardarDetUI(){
   const c = S.dtCod;
   try {
+    for (const i of document.querySelectorAll('#dtLug .dtUb')){
+      const v = i.value.trim(); if (v === (cargosDe(c)[i.dataset.u] || '')) continue;
+      const r = await api('guardarCargo', c, i.dataset.u, v); if (OFF.snap){ OFF.snap.cargosUb = OFF.snap.cargosUb || {}; OFF.snap.cargosUb[c] = r.cargos; }
+    }
     await api('guardarDetalle', c, {med: $('dtMed').value.trim(), peso: $('dtPeso').value.trim(), col: $('dtCol').value.trim(), ef: $('dtEf').value, resp: $('dtResp').value.trim()});
     cerrarModal('mDet'); toast('✅ Datos guardados'); refrescarFicha(c);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
@@ -1583,7 +1630,7 @@ async function consultar(txt){
       <div class="meta">Se cuenta en ${esc(p.u)}${p.pres ? ` · viene en ${esc(p.pres)} x ${fmtN(p.fac)}` : ''}${p.ubh ? ' · habitual: ' + esc(p.ubh) : ''}</div>
       ${r.bajo ? `<div class="aviso error">Stock bajo: hay ${fmtN(r.tot.DISPONIBLE)} disponibles y el mínimo es ${fmtN(p.min)}.</div>` : ''}
       <table style="margin-top:8px"><tr><th>Ubicación</th><th class="n">Cant.</th></tr>
-      ${r.stock.map(s => `<tr><td>${esc(s.u)}${s.e !== 'DISPONIBLE' ? ' <span class="badge ' + esc(s.e) + '">' + esc(EST[s.e]) + '</span>' : ''}<br><small class="meta">${esc(s.a)}</small></td><td class="n">${fmtN(s.q)}</td></tr>`).join('') || '<tr><td colspan="2" class="meta">Sin stock</td></tr>'}</table>
+      ${r.stock.map(s => `<tr><td>${esc(s.u)}${s.e !== 'DISPONIBLE' ? ' <span class="badge ' + esc(s.e) + '">' + esc(EST[s.e]) + '</span>' : ''}<br><small class="meta">${esc(s.a)}${cargosDe(p.c)[s.u] ? ' · 👤 ' + esc(cargosDe(p.c)[s.u]) : ''}</small></td><td class="n">${fmtN(s.q)}</td></tr>`).join('') || '<tr><td colspan="2" class="meta">Sin stock</td></tr>'}</table>
       <div class="meta" style="margin-top:8px">📉 Consumo: <b style="color:#fff">${fmtN(r.consumoMes)}</b> ${esc(p.u)}/mes (90 días)${r.consumoMes > 0 ? ` · alcanza ~<b style="color:#fff">${fmtN(Math.floor(r.tot.DISPONIBLE / r.consumoMes * 10) / 10)}</b> meses` : ''}</div>
       <div class="meta" style="margin-top:4px">💰 ${p.cp ? `Costo unitario: <b style="color:#fff">${money(p.cp)}</b> sin IGV · <b style="color:#fff">${money(conIgv(p.cp))}</b> con IGV · Valor en stock: <b style="color:#fff">${money(r.valor)}</b> sin IGV · <b style="color:#fff">${money(conIgv(r.valor))}</b> con IGV` : 'Sin costo registrado · ponlo en ✏️ Editar datos'}</div>
       ${htmlDet(p.c)}
@@ -1617,7 +1664,7 @@ async function verPendientes(){
   ordenConsulta(false); const out = $('qResultado'); out.innerHTML = '<div class="card ayuda">Consultando…</div>';
   try {
     const l = await api('pendientes');
-    out.innerHTML = `<div class="card"><h3>🤝 En uso / prestados (${l.length})</h3>${l.map(htmlPendiente).join('') || '<div class="ayuda">No hay nada fuera.</div>'}</div>`;
+    out.innerHTML = `<div class="card"><h3>🤝 En uso / prestados (${l.length})</h3>${l.length > 1 ? '<div class="ayuda" style="margin-top:0">Del más antiguo al más reciente.</div>' : ''}${l.map(htmlPendiente).join('') || '<div class="ayuda">No hay nada fuera.</div>'}</div>`;
   } catch(e){ out.innerHTML = `<div class="card aviso error">${esc(e.message)}</div>`; }
 }
 /* ===== v2.8 · Ver por categoría ===== */
@@ -1901,31 +1948,82 @@ function imprimirCargo(i){ const g = S.cargos[i]; imprimir(htmlActaCargo(g.resp[
 function formatoCargo(){ imprimir(htmlActaCargo('', [], 18)); }
 const MES_TXT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
 const mesTxt = k => MES_TXT[+k.slice(5, 7) - 1] + ' ' + k.slice(2, 4);
+/* v2.25: curva de tendencia. El mes en curso va punteado porque aún no termina. */
+function cambioPct(ahora, antes){
+  if (!(antes > 0)) return ahora > 0 ? {t: 'nuevo', c: 'igual'} : {t: '—', c: 'igual'};
+  const p = Math.round((ahora - antes) / antes * 100);
+  return {t: (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '= ') + Math.abs(p).toLocaleString('es-PE') + ' %', c: p > 0 ? 'sube' : p < 0 ? 'baja' : 'igual'};
+}
+const chipPct = x => `<span class="pct ${x.c}">${x.t}</span>`;
+const mesLargo = k => ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'][+k.slice(5, 7) - 1];
 function svgConsumo(r){
-  const ks = r.meses; if (!ks.length) return '';
-  const W = 320, H = 150, pl = 6, pb = 18, pt = 16, max = Math.max(1, ...ks.map(k => r.total[k] || 0));
-  const bw = (W - pl * 2) / ks.length, mw = Math.min(36, bw - 6);
-  const bars = ks.map((k, i) => { const v = Math.max(0, r.total[k] || 0), h = Math.round(v / max * (H - pb - pt)), x = pl + i * bw + (bw - mw) / 2, y = H - pb - h;
-    return `<g><title>${mesTxt(k)}: ${money(v)}</title><rect x="${pl + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>
-      <path d="M${x},${H - pb} V${y + 4} q0,-4 4,-4 h${mw - 8} q4,0 4,4 V${H - pb} Z" fill="var(--acc2,#7444ff)"/>
-      ${ks.length <= 6 ? `<text x="${x + mw / 2}" y="${y - 3}" text-anchor="middle" font-size="9" fill="currentColor">${(S.cfg.moneda || 'S/') + ' ' + Math.round(v).toLocaleString('es-PE')}</text>` : ''}
-      <text x="${x + mw / 2}" y="${H - 5}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".75">${mesTxt(k)}</text></g>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;display:block;margin:6px 0" role="img" aria-label="Consumo por mes"><line x1="${pl}" x2="${W - pl}" y1="${H - pb}" y2="${H - pb}" stroke="currentColor" opacity=".3"/>${bars}</svg>`;
+  const ks = r.meses, n = ks.length; if (!n) return '';
+  const W = 360, H = 190, px = 34, top = 26, base = H - 40, val = ks.map(k => Math.max(0, r.total[k] || 0)), max = Math.max(1, ...val);
+  const x = i => n === 1 ? W / 2 : px + i * (W - px * 2) / (n - 1), y = v => base - v / max * (base - top), abierto = ks[n - 1] === r.actual;
+  const pts = val.map((v, i) => [x(i), y(v)]), fin = abierto ? n - 1 : n, solido = pts.slice(0, fin), pct = ks.map((k, i) => !i ? null : (i === n - 1 && abierto && r.corte) ? cambioPct(val[i], r.corte.total) : cambioPct(val[i], val[i - 1]));
+  const lin = l => l.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '), ancho = n === 1 ? W : (W - px * 2) / (n - 1), denso = n > 7;
+  const valle = i => i > 0 && i < n - 1 && val[i] < val[i - 1] && val[i] < val[i + 1] && base - pts[i][1] > 24;
+  const ver = i => !denso || i === n - 1 || val[i] === max;
+  return `<svg class="cmsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tendencia del consumo por mes">
+    <line x1="8" x2="${W - 8}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".25"/>
+    ${solido.length > 1 ? `<path d="${lin(solido)} L${solido[solido.length - 1][0]},${base} L${solido[0][0]},${base} Z" fill="var(--acc2,#7444ff)" opacity=".16"/><path d="${lin(solido)}" fill="none" stroke="var(--acc2,#7444ff)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    ${abierto && n > 1 ? `<path d="${lin(pts.slice(n - 2))}" fill="none" stroke="var(--acc2,#7444ff)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>` : ''}
+    ${ks.map((k, i) => { const a = abierto && i === n - 1, p = pts[i];
+      return `<g onclick="detConsumo('mes', '', '${k}')"><title>${mesTxt(k)}: ${money(val[i])}${a ? ' (mes en curso)' : ''}</title><rect x="${(x(i) - ancho / 2).toFixed(1)}" y="0" width="${ancho.toFixed(1)}" height="${H}" fill="transparent"/>
+        <circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${a ? 'var(--card,#1d0f42)' : 'var(--acc2,#7444ff)'}" stroke="${a ? 'var(--acc2,#7444ff)' : 'var(--card,#1d0f42)'}" stroke-width="2"/>
+        ${ver(i) ? `<text x="${p[0].toFixed(1)}" y="${(p[1] + (valle(i) ? 18 : -10)).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">${Math.round(val[i]).toLocaleString('es-PE')}</text>` : ''}
+        <text x="${p[0].toFixed(1)}" y="${base + 15}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".8">${denso ? MES_TXT[+k.slice(5, 7) - 1] : mesTxt(k)}</text>
+        ${pct[i] && !denso ? `<text x="${p[0].toFixed(1)}" y="${base + 29}" text-anchor="middle" font-size="10" font-weight="700" fill="${pct[i].c === 'sube' ? 'var(--warn,#ffb648)' : pct[i].c === 'baja' ? 'var(--ok,#3fd49b)' : 'currentColor'}">${pct[i].t}${a ? '*' : ''}</text>` : ''}</g>`; }).join('')}</svg>`;
+}
+/* v2.25: lo gastado día a día, este mes contra el anterior */
+function acumDias(r){
+  const a = r.corte.mes, h = r.actual, D = {[a]: Array(32).fill(0), [h]: Array(32).fill(0)};
+  r.det.forEach(x => { if (D[x.mes]) D[x.mes][+x.f.slice(0, 2)] += x.v; });
+  const ac = (k, fin) => { const l = [0]; for (let d = 1; d <= fin; d++) l.push(l[d - 1] + D[k][d]); return l; };
+  return {ant: ac(a, new Date(+a.slice(0, 4), +a.slice(5, 7), 0).getDate()), act: ac(h, r.corte.dia)};
+}
+function svgDias(r){
+  const q = S.cmDias = Object.assign(acumDias(r), {ma: mesLargo(r.corte.mes), mh: mesLargo(r.actual)}), W = 360, H = 176, x0 = 12, x1 = W - 12, top = 24, base = H - 22, dia = r.corte.dia;
+  const max = Math.max(1, ...q.ant, ...q.act), x = d => x0 + d * (x1 - x0) / 31, y = v => base - Math.max(0, v) / max * (base - top), lin = l => l.map((v, d) => (d ? 'L' : 'M') + x(d).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  const va = q.ant[Math.min(dia, q.ant.length - 1)], vh = q.act[dia], izq = dia > 22, tx = x(dia) + (izq ? -8 : 8), anc = izq ? 'end' : 'start', arr = vh >= va;
+  const yh = y(vh) + (arr ? -8 : 16), der = dia <= 25, ya = y(va) + (arr ? (der ? 16 : 26) : -8), txa = x(dia) + (der ? 8 : -8);
+  return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px"><b>Gasto acumulado día a día</b><span class="meta"><span style="color:var(--acc2,#7444ff)">━</span> ${q.mh} &nbsp;<span style="color:#9d8fd0">━</span> ${q.ma}</span></div>
+    <svg class="cmsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto acumulado por día: ${q.mh} contra ${q.ma}" onpointermove="leerDia(event, this)" onpointerdown="leerDia(event, this)">
+    <line x1="${x0}" x2="${x1}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".25"/>
+    <line class="cmcur" x1="${x(dia)}" x2="${x(dia)}" y1="${top - 8}" y2="${base}" stroke="currentColor" opacity=".3" stroke-dasharray="2 4"/>
+    <path d="${lin(q.ant)}" fill="none" stroke="#9d8fd0" stroke-width="2" stroke-linejoin="round" opacity=".8"/>
+    <path d="${lin(q.act)} L${x(dia)},${base} L${x0},${base} Z" fill="var(--acc2,#7444ff)" opacity=".18"/><path d="${lin(q.act)}" fill="none" stroke="var(--acc2,#7444ff)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${x(dia)}" cy="${y(va)}" r="4" fill="#9d8fd0" stroke="var(--card,#1d0f42)" stroke-width="2"/><circle cx="${x(dia)}" cy="${y(vh)}" r="4.5" fill="var(--acc2,#7444ff)" stroke="var(--card,#1d0f42)" stroke-width="2"/>
+    <text x="${tx}" y="${yh}" text-anchor="${anc}" font-size="11" font-weight="700" fill="currentColor">${mesTxt(r.actual)}: ${Math.round(vh).toLocaleString('es-PE')}</text>
+    <text x="${txa}" y="${ya}" text-anchor="${der ? 'start' : 'end'}" font-size="10" fill="currentColor" opacity=".75">${mesTxt(r.corte.mes)}: ${Math.round(va).toLocaleString('es-PE')}</text>
+    ${[1, 10, 20, 31].concat(dia).filter((d, i, l) => l.indexOf(d) === i && (d === dia || Math.abs(d - dia) > 2)).map(d => `<text x="${x(d)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="currentColor" opacity="${d === dia ? 1 : .7}">${d === dia ? 'día ' : ''}${d}</text>`).join('')}</svg>
+    <div class="meta" id="cmLee" style="min-height:18px">Pasa el dedo por la curva para ver cada día.</div>`;
+}
+function leerDia(e, svg){
+  const q = S.cmDias; if (!q) return; const b = svg.getBoundingClientRect(), d = Math.max(1, Math.min(31, Math.round(((e.clientX - b.left) / b.width * 360 - 12) / 336 * 31))), X = 12 + d * 336 / 31, l = svg.querySelector('.cmcur');
+  l.setAttribute('x1', X); l.setAttribute('x2', X); const v = (a, n) => d < a.length ? `${n} <b>${money(a[d])}</b>` : '';
+  $('cmLee').innerHTML = `Hasta el día ${d}: ` + [v(q.act, q.mh), v(q.ant, q.ma)].filter(Boolean).join(' · ');
 }
 async function verConsumoMensual(){
   const box = $('rConsumo'); box.innerHTML = '<div class="ayuda">Calculando…</div>';
   const pintar = r => {
     S.consumoM = r;
     if (!r.meses.length){ box.innerHTML = '<div class="ayuda">No hay consumo registrado en ese periodo.</div>'; return; }
-    const ult = r.meses[r.meses.length - 1], prom = r.totalPeriodo / r.meses.length;
-    box.innerHTML = `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin:8px 0">
-        <div class="kpi"><div class="v">${money(r.totalPeriodo)}</div><div class="l">Total (${r.meses.length} meses)</div></div>
-        <div class="kpi"><div class="v">${money(prom)}</div><div class="l">Promedio mensual</div></div>
-        <div class="kpi"><div class="v">${money(r.total[ult] || 0)}</div><div class="l">${mesTxt(ult)}${r.meses.length > 1 ? ' (mes en curso)' : ''}</div></div></div>
-      ${svgConsumo(r)}
+    const n = r.meses.length, ult = r.meses[n - 1], abierto = ult === r.actual, cerr = abierto ? n - 1 : n, sumC = r.meses.slice(0, cerr).reduce((s, k) => s + (r.total[k] || 0), 0);
+    const cmp = !abierto ? (n > 1 ? cambioPct(r.total[ult] || 0, r.total[r.meses[n - 2]] || 0) : null) : (r.corte && n > 1 ? cambioPct(r.total[ult] || 0, r.corte.total) : null);
+    const ref = abierto && r.corte ? mesLargo(r.corte.mes) : n > 1 ? mesLargo(r.meses[n - 2]) : '';
+    const antesA = a => abierto && r.corte ? (r.corte.areas[a.area] || 0) : (a.m[r.meses[n - 2]] || 0);
+    box.innerHTML = `<div class="kpis cmk" style="margin:8px 0">
+        <div class="kpi"><div class="v">${money(r.total[ult] || 0)}</div><div class="l">${mesTxt(ult)}${abierto ? ' (en curso)' : ''}</div></div>
+        <div class="kpi"><div class="v">${cmp ? chipPct(cmp).replace('class="pct', 'style="font-size:17px" class="pct') : '—'}</div><div class="l">${cmp ? 'vs. ' + ref + (abierto ? ' al día ' + r.corte.dia : '') : 'sin mes anterior'}</div></div>
+        <div class="kpi"><div class="v">${cerr ? money(sumC / cerr) : '—'}</div><div class="l">Promedio (${cerr} mes${cerr === 1 ? '' : 'es'} cerrado${cerr === 1 ? '' : 's'})</div></div></div>
+      ${cmp && abierto ? `<div class="cmres">Hasta el día ${r.corte.dia} van <b>${money(r.total[ult] || 0)}</b>. En ${ref}, a la misma fecha, iban <b>${money(r.corte.total)}</b>. ${chipPct(cmp)}</div>` : ''}
+      ${abierto && r.corte && n > 1 ? svgDias(r) : ''}
+      ${n > 2 || !abierto ? `<div style="margin-top:10px"><b>Total por mes</b></div>` + svgConsumo(r) : ''}
+      <div class="ayuda ${n > 2 || !abierto ? '' : 'oculto'}">${n > 1 ? '▲ sube · ▼ baja frente al mes anterior. ' : ''}${abierto && n > 1 ? '* El mes en curso va punteado porque no termina, y se compara con ' + ref + ' hasta el mismo día. ' : ''}Toca un mes para ver su detalle.</div>
       <h3 style="margin-top:10px">Por área <small class="meta">· sin IGV</small></h3>
-      <div class="tabla-scroll"><table><tr><th>Área</th><th class="n">Promedio / mes</th>${r.meses.map(k => `<th class="n">${mesTxt(k)}</th>`).join('')}</tr>
-        ${r.areas.map(a => `<tr style="cursor:pointer" data-a="${esc(a.area)}" onclick="detConsumo('area', this.dataset.a)"><td>${esc(a.area)} <small class="meta">🔍</small></td><td class="n"><b>${money(a.prom)}</b></td>${r.meses.map(k => `<td class="n" data-a="${esc(a.area)}" data-m="${k}" onclick="event.stopPropagation();detConsumo('area', this.dataset.a, this.dataset.m)">${a.m[k] ? money(a.m[k]) : '—'}</td>`).join('')}</tr>`).join('')}</table></div>
+      <div class="tabla-scroll"><table><tr><th>Área</th>${n > 1 ? `<th class="n">vs. ${ref.slice(0, 3)}${abierto ? '.*' : '.'}</th>` : ''}<th class="n">Promedio / mes</th>${r.meses.map(k => `<th class="n">${mesTxt(k)}</th>`).join('')}</tr>
+        ${r.areas.map(a => `<tr style="cursor:pointer" data-a="${esc(a.area)}" onclick="detConsumo('area', this.dataset.a)"><td>${esc(a.area)} <small class="meta">🔍</small></td>${n > 1 ? `<td class="n">${chipPct(cambioPct(a.m[ult] || 0, antesA(a)))}</td>` : ''}<td class="n"><b>${money(a.prom)}</b></td>${r.meses.map(k => `<td class="n" data-a="${esc(a.area)}" data-m="${k}" onclick="event.stopPropagation();detConsumo('area', this.dataset.a, this.dataset.m)">${a.m[k] ? money(a.m[k]) : '—'}</td>`).join('')}</tr>`).join('')}</table></div>
       <div class="ayuda">Toca un área o un mes para ver qué salidas lo forman.</div><div id="rConsDet"></div>
       <h3 style="margin-top:10px">Top 15 por valor</h3>
       <div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Prom. / mes</th><th class="n">Valor</th></tr>
@@ -1949,8 +2047,8 @@ function exportarConsumoMensual(){
 /* v2.22: detalle de consumo (el "por qué" de cada cifra) */
 function detConsumo(tipo, key, mes){
   const r = S.consumoM; if (!r || !r.det) return;
-  const l = r.det.filter(x => (tipo === 'area' ? x.area === key : x.c === key) && (!mes || x.mes === mes));
-  S.consDet = {tit: (tipo === 'area' ? key : (l[0] ? l[0].d : key)) + (mes ? ' · ' + mesTxt(mes) : ''), l: l};
+  const l = r.det.filter(x => (tipo === 'mes' ? true : tipo === 'area' ? x.area === key : x.c === key) && (!mes || x.mes === mes));
+  S.consDet = {tit: tipo === 'mes' ? 'Todo ' + mesTxt(mes) : (tipo === 'area' ? key : (l[0] ? l[0].d : key)) + (mes ? ' · ' + mesTxt(mes) : ''), l: l};
   const tot = l.reduce((s, x) => s + x.v, 0);
   const box = $('rConsDet'); if (!box) return;
   box.innerHTML = `<div class="card" style="margin-top:10px;border-color:var(--acc2)"><div class="top"><b>🔍 ${esc(S.consDet.tit)}</b><button class="btn sm" onclick="$('rConsDet').innerHTML=''">✕</button></div>
@@ -2044,20 +2142,101 @@ function filtrarCargos(){
         ${g.items.length ? `<button class="btn sm" onclick="imprimirCargo(${i})">🖨️ Acta para firmar</button>` : ''}</div></details>`;
   }).join('') || '<div class="ayuda">No hay nada con esa búsqueda.</div>';
 }
-function verCarta(i){ const c = (S.cargos[i] || {}).carta; if (c && /^https:/i.test(c.url)) window.open(c.url, '_blank', 'noopener'); }
+/* ===== v2.25 · Archivos (PDF o foto) ===== */
+function modoArchivos(){ const on = !!(S.cfg && S.cfg.archivos); document.querySelectorAll('.soloArch').forEach(e => e.classList.toggle('oculto', !on)); document.querySelectorAll('.sinArch').forEach(e => e.classList.toggle('oculto', on)); return on; }
+const aB64 = blob => new Promise((ok, mal) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = () => mal(new Error('No se pudo leer el archivo.')); f.readAsDataURL(blob); });
+async function leerArchivo(file){
+  if (/^image\//.test(file.type)){   /* las fotos se achican para que suban rápido */
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo abrir la foto. Prueba con JPG o PDF.')); i.src = url; });
+      const k = Math.min(1, 1700 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      return {nombre: file.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', b64: cv.toDataURL('image/jpeg', .82).split(',')[1]};
+    } finally { URL.revokeObjectURL(url); }
+  }
+  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) throw new Error('Solo se aceptan PDF o fotos.');
+  if (file.size > 6 * 1024 * 1024) throw new Error('El PDF pesa más de 6 MB. Redúcelo o pega su enlace.');
+  return {nombre: file.name, mime: 'application/pdf', b64: await aB64(file)};
+}
+/** Sube el archivo elegido (si hay) y devuelve {arch} o {url}; antes = lo que ya tenía */
+async function adjunto(idArch, idUrl, tipo, antes){
+  const f = $(idArch).files[0], url = $(idUrl).value.trim();
+  if (f && S.cfg.archivos){ toast('⏫ Subiendo el archivo…'); const a = await leerArchivo(f); a.tipo = tipo; return {arch: (await api('subirArchivo', a)).id}; }
+  if (url) return {url: url};
+  return antes && antes.arch ? {arch: antes.arch} : {url: ''};
+}
+let VISOR = '';
+async function abrirDoc(x, titulo){
+  if (x.url){ if (/^https:/i.test(x.url)) window.open(x.url, '_blank', 'noopener'); return; }
+  if (!x.arch) return;
+  $('vrTit').textContent = titulo; $('vrCuerpo').innerHTML = '<div class="ayuda">Abriendo…</div>'; $('vrAbrir').onclick = $('vrBajar').onclick = null; abrirModal('mVer');
+  try {
+    const r = await api('verArchivo', x.arch), bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const mime = /^(application\/pdf|image\/(jpeg|png))$/.test(r.mime) ? r.mime : 'application/octet-stream', blob = new Blob([u8], {type: mime});
+    if (VISOR) URL.revokeObjectURL(VISOR); VISOR = URL.createObjectURL(blob);
+    $('vrCuerpo').innerHTML = /^image/.test(mime) ? `<img src="${VISOR}" alt="">` : window.innerWidth > 800 ? `<iframe src="${VISOR}" title="Documento"></iframe>` : '<div class="ayuda">📄 El PDF está listo. Tócalo abajo para abrirlo.</div>';
+    $('vrAbrir').onclick = () => window.open(VISOR, '_blank'); $('vrBajar').onclick = () => bajarBlob(blob, r.nombre);
+  } catch(e){ $('vrCuerpo').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+}
+function cerrarVisor(){ cerrarModal('mVer'); $('vrCuerpo').innerHTML = ''; if (VISOR){ URL.revokeObjectURL(VISOR); VISOR = ''; } }
+
+/* ===== v2.25 · Órdenes de compra ===== */
+async function verOC(){
+  const box = $('rOC'); box.innerHTML = '<div class="ayuda">Cargando…</div>';
+  try { await rapida('listaOC', [], d => { S.oc = d; pintarOC(); }); } catch(e){ S.oc = null; box.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+}
+function nomPry(c){ const p = (S.proyectos || []).find(x => x.c === c); return p ? p.n : c; }
+function pintarOC(){
+  const all = S.oc; if (!all) return; const f = norm($('ocBus').value), l = all.map((x, i) => ({x, i})).filter(({x}) => !f || norm([x.num, x.prov, x.pry, nomPry(x.pry), x.nota].join(' ')).indexOf(f) >= 0);
+  const con = l.filter(({x}) => x.monto != null), tot = con.reduce((s, {x}) => s + x.monto, 0);
+  $('rOC').innerHTML = (l.length ? `<div class="meta" style="margin-top:8px">${l.length} orden${l.length === 1 ? '' : 'es'}${con.length ? ' · ' + money(tot) + ' sin IGV' : ''}</div>` : '') + (l.map(({x, i}) => `<div class="item"><div class="top"><span>${esc(x.f.split('-').reverse().join('/'))}${x.pry ? ' · 📁 ' + esc(nomPry(x.pry)) : ''}</span><span>${x.monto == null ? '' : money(x.monto)}</span></div>
+      <div><b>${esc(x.num)}</b> · ${esc(x.prov)}</div>${x.nota ? `<div class="meta">📝 ${esc(x.nota)}</div>` : ''}
+      <div class="acciones"><button class="btn sm pri" onclick="abrirDoc(S.oc[${i}], 'Orden ' + S.oc[${i}].num)">📄 Ver</button><button class="btn sm" onclick="nuevaOC(${i})">✏️ Editar</button><button class="btn sm peligro" onclick="quitarOC(${i}, this)">Anular</button></div></div>`).join('') ||
+    `<div class="ayuda">${all.length ? 'No hay órdenes con esa búsqueda.' : 'Aún no hay órdenes. Toca ＋ Agregar para guardar la primera.'}</div>`);
+}
+let OC_ACT = null;
+function nuevaOC(i){
+  const x = OC_ACT = i == null ? null : S.oc[i]; modoArchivos();
+  $('ocTit').textContent = x ? '✏️ Orden ' + x.num : '🧾 Nueva orden de compra';
+  $('ocNum').value = x ? x.num : ''; $('ocFec').value = x ? x.f : hoyISO(); $('ocProv').value = x ? x.prov : ''; $('ocNota').value = x ? x.nota : ''; $('ocUrl').value = x ? x.url : ''; $('ocArch').value = '';
+  $('ocMonto').value = x && x.monto != null ? x.monto : ''; $('ocIgv').value = x && x.monto != null ? 'NO' : 'SI';
+  $('ocTiene').textContent = x && x.arch ? 'Ya tiene un archivo. Elige otro solo si quieres cambiarlo.' : '';
+  const ps = (S.proyectos || []).slice(); if (x && x.pry && !ps.some(p => p.c === x.pry)) ps.push({c: x.pry, n: x.pry});
+  $('ocPry').innerHTML = '<option value="">— Ninguno —</option>' + opciones(ps, p => p.c, p => p.n); $('ocPry').value = x ? x.pry : '';
+  abrirModal('mOC');
+}
+async function guardarOCUI(){
+  const b = $('ocOk'); if (b.disabled) return;
+  if (!$('ocNum').value.trim() || !$('ocProv').value.trim() || !$('ocFec').value) return toast('Completa número, fecha y proveedor.', true);
+  if (!$('ocUrl').value.trim() && !(S.cfg.archivos && $('ocArch').files[0]) && !(OC_ACT && OC_ACT.arch)) return toast(S.cfg.archivos ? 'Adjunta el archivo o pega su enlace.' : 'Pega el enlace del documento.', true);
+  b.disabled = true;
+  try {
+    const a = await adjunto('ocArch', 'ocUrl', 'OC', OC_ACT);
+    await api('guardarOC', Object.assign({id: OC_ACT ? OC_ACT.id : '', num: $('ocNum').value.trim(), f: $('ocFec').value, prov: $('ocProv').value.trim(), pry: $('ocPry').value, monto: $('ocMonto').value, incluyeIgv: $('ocIgv').value, nota: $('ocNota').value.trim()}, a));
+    cerrarModal('mOC'); toast('✅ Orden guardada.'); verOC();
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); } finally { b.disabled = false; }
+}
+async function quitarOC(i, b){
+  if (!b.dataset.ok){ b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Anular'; }, 4000); return; }
+  try { await api('anularOC', S.oc[i].id); toast('Orden anulada.'); verOC(); } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+function verCarta(i){ const g = S.cargos[i] || {}; if (g.carta) abrirDoc(g.carta, 'Carta de ' + g.resp); }
 let CARTA_I = -1;
 function editarCarta(i){
-  CARTA_I = i; const g = S.cargos[i], c = g.carta || {};
+  CARTA_I = i; const g = S.cargos[i], c = g.carta || {}; modoArchivos(); $('caArch').value = ''; $('caTiene').textContent = c.arch ? 'Ya tiene un archivo. Elige otro solo si quieres cambiarlo.' : '';
   $('caNom').textContent = '📄 Carta de ' + g.resp; $('caUrl').value = c.url || ''; $('caFec').value = c.f || ''; $('caNota').value = c.nota || '';
   $('caQuitar').classList.toggle('oculto', !g.carta); abrirModal('mCarta');
 }
 async function guardarCartaUI(quitar){
   const g = S.cargos[CARTA_I]; if (!g) return;
-  if (!quitar && !$('caUrl').value.trim()){ toast('Pega el enlace del documento.', true); return; }
+  if (!quitar && !$('caUrl').value.trim() && !(S.cfg.archivos && $('caArch').files[0]) && !(g.carta && g.carta.arch)){ toast(S.cfg.archivos ? 'Adjunta el archivo o pega su enlace.' : 'Pega el enlace del documento.', true); return; }
+  const b = $('caOk'); if (b.disabled) return; b.disabled = true;
   try {
-    const r = await api('guardarCarta', g.resp, quitar ? {url: ''} : {url: $('caUrl').value.trim(), f: $('caFec').value, nota: $('caNota').value.trim()});
+    const a = quitar ? null : await adjunto('caArch', 'caUrl', 'CARTA', g.carta);
+    const r = await api('guardarCarta', g.resp, quitar ? {url: ''} : {url: a.url || '', arch: a.arch || '', f: $('caFec').value, nota: $('caNota').value.trim()});
     g.carta = r.carta; cerrarModal('mCarta'); toast(quitar ? 'Carta quitada de la ficha.' : '✅ Carta guardada.'); pintarCargos();
-  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); } finally { b.disabled = false; }
 }
 function imprimirCargosLista(){
   imprimir(IC_CSS + `<div class="ic"><h1>Herramientas y equipos por responsable</h1><div class="sub">${new Date().toLocaleString('es-PE')}</div>
